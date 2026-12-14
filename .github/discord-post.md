@@ -1,5 +1,7 @@
 **Optional performance build: TES3MP 0.8.1 + occlusion culling**
 
+⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
+
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. It's optional but recommended. Only rendering is changed, so it connects to Morrowind Together just like the normal client.
 
 **Download:** {{URL}}
