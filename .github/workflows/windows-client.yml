@@ -3,6 +3,9 @@ name: Windows client build
 on:
   push:
     branches: [occlusion-culling]
+    paths-ignore:
+      - '.github/discord-post.md'
+      - '.github/workflows/post-to-discord.yml'
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,21 @@
+**Optional performance build: TES3MP 0.8.1 + occlusion culling**
+
+This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. It's optional but recommended. Only rendering is changed, so it connects to Morrowind Together just like the normal client.
+
+**Download:** {{URL}}
+Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
+
+**Install**
+1. Close the game and the launcher.
+2. Make a backup copy of your TES3MP folder (the one the launcher uses).
+3. Extract the zip, then copy everything inside the `TES3MP-0.8.1-occlusion` folder into your TES3MP folder. Replace files when asked.
+4. Open `Documents\My Games\OpenMW\settings.cfg` in Notepad and add this line under `[Camera]`. If there's no `[Camera]` line, add both lines at the end of the file:
+```
+[Camera]
+occlusion culling = true
+```
+5. Start the launcher and connect as usual.
+
+**To undo:** set `occlusion culling = false`, or put your backup folder back.
+
+**Problems?** If things disappear that should be visible, or the game crashes, post here with where it happened and your log file from `Documents\My Games\OpenMW`.

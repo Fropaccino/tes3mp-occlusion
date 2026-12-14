@@ -1,0 +1,39 @@
+name: Post release to Discord
+
+on:
+  # Announce automatically after every successful Windows build
+  workflow_run:
+    workflows: ["Windows client build"]
+    types: [completed]
+  # Or post by hand (e.g. to re-announce a build)
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to announce (leave empty for the latest)"
+        required: false
+        default: ""
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Post to Discord webhook
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "::warning::DISCORD_WEBHOOK_URL secret is not set, nothing posted"; exit 0; fi
+          if [ -z "$TAG" ]; then
+            URL=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .html_url)
+          else
+            URL=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq .html_url)
+          fi
+          echo "Announcing $URL"
+          BODY=$(sed "s|{{URL}}|${URL}|" .github/discord-post.md)
+          jq -n --arg c "$BODY" '{content: $c, allowed_mentions: {parse: []}}' > payload.json
+          curl -sS --fail-with-body -H "Content-Type: application/json" -d @payload.json "${WEBHOOK}?wait=true" > /dev/null
+          echo "Posted."
