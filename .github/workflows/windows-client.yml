@@ -5,6 +5,9 @@ on:
     branches: [occlusion-culling]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-2022
@@ -51,7 +54,29 @@ jobs:
           cp -r osgPlugins-3.6.5 resources "../../$OUT/"
           cd ../..
           cp OCCLUSION-CULLING.md "$OUT/"
-          ls -R "$OUT" | head -50
+          # Ship the VS 2022 C++ runtime next to the exe so it doesn't depend on the installed redistributable
+          VSDIR=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath | tr -d '\r')
+          VCREDIST="$(cygpath -u "$VSDIR")/VC/Redist/MSVC"
+          CRT=$(find "$VCREDIST" -path '*x64*Microsoft.VC14*.CRT' -type d | grep -v onecore | grep -v spectre | sort | tail -1)
+          echo "CRT: $CRT"
+          cp "$CRT"/*.dll "$OUT/"
+          ls -R "$OUT" | head -60
+
+      - name: Smoke test (exe loads and prints version)
+        continue-on-error: true
+        run: |
+          cd package/TES3MP-0.8.1-occlusion
+          timeout 60 ./tes3mp.exe --version; echo "exit code $?"
+
+      - name: Zip and publish release
+        run: |
+          cd package
+          7z a -tzip ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion > /dev/null
+          cd ..
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" TES3MP-0.8.1-occlusion-win64.zip --target "$GITHUB_SHA" --title "TES3MP 0.8.1 + occlusion culling (build ${GITHUB_RUN_NUMBER})" --notes "Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md."
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - uses: actions/upload-artifact@v4
         with:
