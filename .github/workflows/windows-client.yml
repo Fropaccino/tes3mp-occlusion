@@ -52,6 +52,9 @@ jobs:
           ls
           cp tes3mp.exe defaults.bin *.dll "../../$OUT/"
           cp -r osgPlugins-3.6.5 resources "../../$OUT/"
+          # Use the official TES3MP 0.8.1 release's version file so the server's version/commit check accepts this client
+          # (network code is unchanged from stock 0.8.1; only rendering differs)
+          printf '0.47.0\n68954091c54d0596037c4fb54d2812313b7582a1\n000e8724cacaf0176f6220de111ca45098807e78\n' > "../../$OUT/resources/version"
           cd ../..
           cp OCCLUSION-CULLING.md "$OUT/"
           # Ship the VS 2022 C++ runtime next to the exe so it doesn't depend on the installed redistributable
@@ -66,6 +69,7 @@ jobs:
         continue-on-error: true
         run: |
           cd package/TES3MP-0.8.1-occlusion
+          cat resources/version
           timeout 60 ./tes3mp.exe --version; echo "exit code $?"
 
       - name: Zip and publish release
