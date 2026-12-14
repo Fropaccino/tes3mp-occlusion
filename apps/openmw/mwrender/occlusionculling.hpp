@@ -4,9 +4,11 @@
 #include <osg/BoundingBox>
 #include <osg/Camera>
 #include <osg/Image>
+#include <osg/Matrix>
 #include <osg/Object>
 #include <osg/Texture2D>
 #include <osg/Vec3f>
+#include <osg/observer_ptr>
 #include <osg/ref_ptr>
 
 #include <unordered_map>
@@ -72,9 +74,17 @@ namespace Terrain
 
 namespace MWRender
 {
+    /// A building occluder gathered from the active cells, waiting to be rasterized.
+    struct OccluderCandidate
+    {
+        const OccluderMesh* mesh;
+        float distSq;
+    };
+
     /// Installed on the SceneRoot (LightManager). At the start of each main-camera cull,
-    /// rasterizes terrain into the software occlusion buffer. Skips RTT cameras (shadows,
-    /// water reflection) and interiors (no terrain data).
+    /// rasterizes terrain into the software occlusion buffer, then gathers the building
+    /// occluders of every active cell and rasterizes them nearest-first, before any object
+    /// is tested. Skips RTT cameras (shadows, water reflection) and interiors (no terrain data).
     class SceneOcclusionCallback
         : public SceneUtil::NodeCallback<SceneOcclusionCallback, osg::Node*, osgUtil::CullVisitor*>
     {
@@ -90,6 +100,7 @@ namespace MWRender
     private:
         void setupDebugOverlay();
         void updateDebugOverlay(osgUtil::CullVisitor* cv);
+        void rasterizeCellOccluders(osg::Node* sceneRoot, osgUtil::CullVisitor* cv, unsigned int frameNumber);
 
         osg::ref_ptr<SceneUtil::OcclusionCuller> mCuller;
         Terrain::TerrainOccluder* mTerrainOccluder;
@@ -105,6 +116,7 @@ namespace MWRender
         // Scratch buffers reused across frames
         std::vector<osg::Vec3f> mPositions;
         std::vector<unsigned int> mIndices;
+        std::vector<OccluderCandidate> mCandidates;
 
         // Debug overlay
         osg::ref_ptr<osg::Camera> mDebugCamera;
@@ -130,10 +142,11 @@ namespace MWRender
         unsigned int mMaxTriangles;
     };
 
-    /// Installed on each Cell Root group. Two-pass approach:
-    /// Pass 1: Large objects (radius >= threshold) are tested against terrain depth, and if
-    ///         visible, their shrunken AABB is rasterized as an occluder, then traversed.
-    /// Pass 2: Small objects are tested against the enriched depth buffer (terrain + buildings).
+    /// Installed on each Cell Root group.
+    /// collectOccluders(): called by SceneOcclusionCallback before the scene is traversed;
+    ///     adds this cell's large objects (radius >= threshold) as occluder candidates.
+    /// operator(): during traversal, tests every object against the depth buffer, which by
+    ///     then holds terrain and the building occluders of all active cells.
     class CellOcclusionCallback
         : public SceneUtil::NodeCallback<CellOcclusionCallback, osg::Group*, osgUtil::CullVisitor*>
     {
@@ -145,9 +158,26 @@ namespace MWRender
 
         void operator()(osg::Group* node, osgUtil::CullVisitor* cv);
 
+        /// Add this cell's occluders (for the current camera) to the candidate list.
+        void collectOccluders(osg::Group* cellNode, osgUtil::CullVisitor* cv, unsigned int frameNumber,
+            std::vector<OccluderCandidate>& out);
+
+        unsigned int getMaxTriangles() const { return mMaxTriangles; }
+
     private:
-        /// Get cached occluder mesh (actual triangles + AABB) for a node.
-        const OccluderMesh& getOccluderMesh(osg::Node* node);
+        struct CachedOccluder
+        {
+            OccluderMesh mesh;
+            osg::observer_ptr<osg::Node> node; // detects deleted nodes (and reused addresses)
+            osg::Matrix matrix; // object transform when the mesh was built
+            float radius = 0.f; // object bound radius when the mesh was built
+            bool dynamic = false; // object moved/changed after caching: never used as an occluder
+            unsigned int validatedFrame = 0;
+        };
+
+        /// Get the cached occluder mesh (actual triangles + AABB) for a node, rebuilding or
+        /// disabling it if the node was replaced, moved or changed since it was cached.
+        const CachedOccluder& getOccluderMesh(osg::Node* node, unsigned int frameNumber);
 
         osg::ref_ptr<SceneUtil::OcclusionCuller> mCuller;
         float mOccluderMinRadius;
@@ -160,7 +190,8 @@ namespace MWRender
         bool mEnableStaticOccluders;
         unsigned int mMaxTriangles;
 
-        std::unordered_map<osg::Node*, OccluderMesh> mMeshCache;
+        std::unordered_map<osg::Node*, CachedOccluder> mMeshCache;
+        unsigned int mLastPruneFrame = 0;
     };
 }
 

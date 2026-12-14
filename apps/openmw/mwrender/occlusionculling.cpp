@@ -382,6 +382,10 @@ namespace MWRender
                 mCuller->rasterizeOccluder(mPositions, mIndices);
         }
 
+        // Rasterize the building occluders of all active cells, nearest first, so that every
+        // object is tested against all of them regardless of which cell it belongs to.
+        rasterizeCellOccluders(node, cv, frameNumber);
+
         // Continue normal cull traversal — CellOcclusionCallbacks will test against the buffer
         traverse(node, cv);
 
@@ -415,6 +419,47 @@ namespace MWRender
                                  << " tested=" << mCuller->getNumTested()
                                  << " occluded=" << mCuller->getNumOccluded();
             }
+        }
+    }
+
+    void SceneOcclusionCallback::rasterizeCellOccluders(
+        osg::Node* sceneRoot, osgUtil::CullVisitor* cv, unsigned int frameNumber)
+    {
+        osg::Group* root = sceneRoot->asGroup();
+        if (!root)
+            return;
+
+        mCandidates.clear();
+        unsigned int maxTriangles = 0;
+        for (unsigned int i = 0; i < root->getNumChildren(); ++i)
+        {
+            osg::Node* child = root->getChild(i);
+            if (!cv->validNodeMask(*child))
+                continue;
+            auto* cellCallback = dynamic_cast<CellOcclusionCallback*>(child->getCullCallback());
+            if (!cellCallback || !child->asGroup())
+                continue;
+            maxTriangles = cellCallback->getMaxTriangles();
+            cellCallback->collectOccluders(child->asGroup(), cv, frameNumber, mCandidates);
+        }
+
+        // Nearest first: near occluders hide the most, and get the triangle budget first
+        std::sort(mCandidates.begin(), mCandidates.end(),
+            [](const OccluderCandidate& a, const OccluderCandidate& b) { return a.distSq < b.distSq; });
+
+        for (const OccluderCandidate& candidate : mCandidates)
+        {
+            const OccluderMesh& mesh = *candidate.mesh;
+            const unsigned int newTris = static_cast<unsigned int>(mesh.indices.size() / 3);
+            if (maxTriangles > 0 && mCuller->getNumBuildingTris() + newTris > maxTriangles)
+                continue;
+
+            // Already hidden behind nearer occluders (or terrain): rasterizing it adds nothing
+            if (!mCuller->testVisibleAABB(mesh.aabb))
+                continue;
+
+            mCuller->rasterizeOccluder(mesh.vertices, mesh.indices);
+            mCuller->incrementBuildingOccluders(newTris, static_cast<unsigned int>(mesh.vertices.size()));
         }
     }
 
@@ -504,14 +549,32 @@ namespace MWRender
     {
     }
 
-    const OccluderMesh& CellOcclusionCallback::getOccluderMesh(osg::Node* node)
+    const CellOcclusionCallback::CachedOccluder& CellOcclusionCallback::getOccluderMesh(
+        osg::Node* node, unsigned int frameNumber)
     {
-        auto it = mMeshCache.find(node);
-        if (it != mMeshCache.end())
-            return it->second;
+        osg::Matrix matrix;
+        if (osg::Transform* transform = node->asTransform())
+            transform->computeLocalToWorldMatrix(matrix, nullptr);
+        const float radius = node->getBound().radius();
 
+        auto it = mMeshCache.find(node);
+        if (it != mMeshCache.end() && it->second.node.get() == node)
+        {
+            CachedOccluder& entry = it->second;
+            entry.validatedFrame = frameNumber;
+            if (!entry.dynamic && (entry.matrix != matrix || entry.radius != radius))
+            {
+                // The object moved, rotated, was rescaled or is animated since its mesh was built.
+                // Its cached world-space mesh no longer matches, so stop using it as an occluder.
+                Log(Debug::Verbose) << "OccMesh disabled (object changed): \"" << node->getName() << "\"";
+                entry.dynamic = true;
+                entry.mesh = OccluderMesh();
+            }
+            return entry;
+        }
+
+        // Not cached yet, or the cached node was deleted (its address may now belong to a new node)
         int meshRes = mOccluderMeshResolution;
-        float radius = node->getBound().radius();
         if (radius > mOccluderMinRadius && mOccluderMinRadius > 0)
         {
             float scale = radius / mOccluderMinRadius;
@@ -527,10 +590,107 @@ namespace MWRender
         else
         {
             Log(Debug::Verbose) << "OccMesh cached: \"" << node->getName() << "\" verts=" << mesh.vertices.size()
-                                << " tris=" << (mesh.indices.size() / 3) << " sphere=" << node->getBound().radius();
+                                << " tris=" << (mesh.indices.size() / 3) << " sphere=" << radius;
         }
 
-        return mMeshCache.emplace(node, std::move(mesh)).first->second;
+        CachedOccluder& entry = mMeshCache[node];
+        entry.mesh = std::move(mesh);
+        entry.node = node;
+        entry.matrix = matrix;
+        entry.radius = radius;
+        entry.dynamic = false;
+        entry.validatedFrame = frameNumber;
+        return entry;
+    }
+
+    void CellOcclusionCallback::collectOccluders(
+        osg::Group* cellNode, osgUtil::CullVisitor* cv, unsigned int frameNumber, std::vector<OccluderCandidate>& out)
+    {
+        // Every ~10 seconds, drop cache entries of objects that no longer exist
+        if (frameNumber - mLastPruneFrame > 600)
+        {
+            mLastPruneFrame = frameNumber;
+            for (auto it = mMeshCache.begin(); it != mMeshCache.end();)
+            {
+                if (!it->second.node.valid())
+                    it = mMeshCache.erase(it);
+                else
+                    ++it;
+            }
+        }
+
+        // Whole cell hidden by terrain: none of its objects can occlude anything visible
+        const osg::BoundingSphere& cellBS = cellNode->getBound();
+        if (cellBS.valid())
+        {
+            osg::BoundingBox cellBB;
+            cellBB.expandBy(cellBS);
+            if (!mCuller->testVisibleAABB(cellBB))
+                return;
+        }
+
+        const osg::Vec3f eye = cv->getEyePoint();
+        const unsigned int numChildren = cellNode->getNumChildren();
+        for (unsigned int i = 0; i < numChildren; ++i)
+        {
+            osg::Node* child = cellNode->getChild(i);
+            if (!cv->validNodeMask(*child))
+                continue; // hidden objects must not hide anything
+
+            const osg::BoundingSphere& bs = child->getBound();
+            if (!bs.valid() || bs.radius() < mOccluderMinRadius)
+                continue;
+
+            const float distSq = (bs.center() - eye).length2();
+
+            // Oversized objects: use the sub-object occluder meshes stored at chunk creation time
+            if (bs.radius() > mOccluderMaxRadius)
+            {
+                if (!mEnableStaticOccluders)
+                    continue;
+                if (auto* udc = child->getUserDataContainer())
+                {
+                    for (unsigned int j = 0; j < udc->getNumUserObjects(); ++j)
+                    {
+                        if (auto* pod = dynamic_cast<PagedOccluderData*>(udc->getUserObject(j)))
+                        {
+                            for (const auto& occMesh : pod->mOccluderMeshes)
+                            {
+                                if (occMesh.indices.empty())
+                                    continue;
+                                const float meshDistSq = (occMesh.aabb.center() - eye).length2();
+                                if (meshDistSq < mOccluderMaxDistanceSq)
+                                    out.push_back({ &occMesh, meshDistSq });
+                            }
+                            break; // Only one PagedOccluderData per chunk
+                        }
+                    }
+                }
+                continue;
+            }
+
+            // Builds/validates the cached mesh; also needed for the tighter visibility test later
+            const CachedOccluder& entry = getOccluderMesh(child, frameNumber);
+            if (!mEnableStaticOccluders || entry.dynamic || entry.mesh.indices.empty())
+                continue;
+
+            // Skip distant buildings — they cover few pixels and terrain handles far occlusion
+            if (distSq >= mOccluderMaxDistanceSq)
+                continue;
+
+            // Don't rasterize as occluder if the camera is inside the (scaled) AABB
+            const osg::BoundingBox& aabb = entry.mesh.aabb;
+            const osg::Vec3f center = aabb.center();
+            const osg::Vec3f halfExtent
+                = (osg::Vec3f(aabb.xMax(), aabb.yMax(), aabb.zMax()) - center) * mOccluderInsideThreshold;
+            osg::BoundingBox scaledBB;
+            scaledBB.expandBy(center - halfExtent);
+            scaledBB.expandBy(center + halfExtent);
+            if (scaledBB.contains(eye))
+                continue;
+
+            out.push_back({ &entry.mesh, distSq });
+        }
     }
 
     void CellOcclusionCallback::operator()(osg::Group* node, osgUtil::CullVisitor* cv)
@@ -553,99 +713,10 @@ namespace MWRender
                 return; // Entire cell occluded — no children traversed
         }
 
+        // The depth buffer already holds terrain and the occluders of all active cells
+        // (rasterized nearest-first by SceneOcclusionCallback), so a single test pass suffices.
+        const unsigned int frameNumber = cv->getFrameStamp()->getFrameNumber();
         const unsigned int numChildren = node->getNumChildren();
-
-        // Pass 1: Large objects — test against terrain depth, optionally rasterize as occluders
-        for (unsigned int i = 0; i < numChildren; ++i)
-        {
-            osg::Node* child = node->getChild(i);
-            const osg::BoundingSphere& bs = child->getBound();
-
-            if (!bs.valid() || bs.radius() < mOccluderMinRadius)
-                continue;
-
-            // Paged chunks and other oversized objects — test visibility, rasterize stored occluders
-            if (bs.radius() > mOccluderMaxRadius)
-            {
-                // Rasterize sub-object occluder meshes stored at chunk creation time
-                if (mEnableStaticOccluders)
-                {
-                    if (auto* udc = child->getUserDataContainer())
-                    {
-                        for (unsigned int j = 0; j < udc->getNumUserObjects(); ++j)
-                        {
-                            if (auto* pod = dynamic_cast<PagedOccluderData*>(udc->getUserObject(j)))
-                            {
-                                for (const auto& occMesh : pod->mOccluderMeshes)
-                                {
-                                    if (occMesh.indices.empty())
-                                        continue;
-
-                                    unsigned int newTris = static_cast<unsigned int>(occMesh.indices.size() / 3);
-                                    if (mMaxTriangles > 0
-                                        && mCuller->getNumBuildingTris() + newTris > mMaxTriangles)
-                                        continue;
-
-                                    mCuller->rasterizeOccluder(occMesh.vertices, occMesh.indices);
-                                    mCuller->incrementBuildingOccluders(
-                                        newTris, static_cast<unsigned int>(occMesh.vertices.size()));
-                                }
-                                break; // Only one PagedOccluderData per chunk
-                            }
-                        }
-                    }
-                }
-
-                // Test chunk visibility against depth buffer (may now include its own occluders)
-                osg::BoundingBox pageBB;
-                pageBB.expandBy(bs);
-                if (mCuller->testVisibleAABB(pageBB))
-                    child->accept(*cv);
-                continue;
-            }
-
-            // Get cached occluder mesh (with AABB for visibility test)
-            const OccluderMesh& mesh = getOccluderMesh(child);
-            if (!mesh.aabb.valid())
-                continue;
-
-            if (mCuller->testVisibleAABB(mesh.aabb))
-            {
-                if (mEnableStaticOccluders && !mesh.indices.empty())
-                {
-                    // Skip rasterization for distant buildings — they cover few pixels
-                    // and terrain already handles far-distance occlusion
-                    float distSq = (bs.center() - cv->getEyePoint()).length2();
-                    if (distSq < mOccluderMaxDistanceSq)
-                    {
-                        // Don't rasterize as occluder if camera is inside the (scaled) AABB
-                        osg::Vec3f center = mesh.aabb.center();
-                        osg::Vec3f halfExtent
-                            = (osg::Vec3f(mesh.aabb.xMax(), mesh.aabb.yMax(), mesh.aabb.zMax()) - center)
-                            * mOccluderInsideThreshold;
-                        osg::BoundingBox scaledBB;
-                        scaledBB.expandBy(center - halfExtent);
-                        scaledBB.expandBy(center + halfExtent);
-                        if (!scaledBB.contains(cv->getEyePoint()))
-                        {
-                            unsigned int newTris = static_cast<unsigned int>(mesh.indices.size() / 3);
-                            if (mMaxTriangles == 0
-                                || mCuller->getNumBuildingTris() + newTris <= mMaxTriangles)
-                            {
-                                mCuller->rasterizeOccluder(mesh.vertices, mesh.indices);
-                                mCuller->incrementBuildingOccluders(
-                                    newTris, static_cast<unsigned int>(mesh.vertices.size()));
-                            }
-                        }
-                    }
-                }
-
-                child->accept(*cv);
-            }
-            // else: occluded by terrain — skip entirely
-        }
-
-        // Pass 2: Small objects — test against enriched depth buffer (terrain + buildings)
         for (unsigned int i = 0; i < numChildren; ++i)
         {
             osg::Node* child = node->getChild(i);
@@ -657,18 +728,32 @@ namespace MWRender
                 continue;
             }
 
-            if (bs.radius() >= mOccluderMinRadius)
-                continue; // Already handled in pass 1
+            osg::BoundingBox testBB;
+            if (bs.radius() >= mOccluderMinRadius && bs.radius() <= mOccluderMaxRadius)
+            {
+                // Large object: use the tighter mesh AABB if it was validated this frame
+                auto it = mMeshCache.find(child);
+                if (it != mMeshCache.end() && it->second.validatedFrame == frameNumber && !it->second.dynamic
+                    && it->second.mesh.aabb.valid())
+                    testBB = it->second.mesh.aabb;
+            }
+            else if (bs.radius() < mOccluderMinRadius)
+            {
+                // Never occlude doors — they sit flush against building surfaces
+                // and are easily falsely hidden by the parent building's occluder
+                bool skipOcclusion = false;
+                child->getUserValue("skipOcclusion", skipOcclusion);
+                if (skipOcclusion)
+                {
+                    child->accept(*cv);
+                    continue;
+                }
+            }
 
-            // Never occlude doors — they sit flush against building surfaces
-            // and are easily falsely hidden by the parent building's AABB occluder
-            bool skipOcclusion = false;
-            child->getUserValue("skipOcclusion", skipOcclusion);
+            if (!testBB.valid())
+                testBB.expandBy(bs);
 
-            osg::BoundingBox childBB;
-            childBB.expandBy(bs);
-
-            if (skipOcclusion || mCuller->testVisibleAABB(childBB))
+            if (mCuller->testVisibleAABB(testBB))
                 child->accept(*cv);
             // else: occluded — skip
         }
