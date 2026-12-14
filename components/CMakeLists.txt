@@ -58,6 +58,7 @@ add_component_dir (sceneutil
     clone attach visitor util statesetupdater controller skeleton riggeometry morphgeometry lightcontroller
     lightmanager lightutil positionattitudetransform workqueue unrefqueue pathgridutil waterutil writescene serialize optimizer
     actorutil detourdebugdraw navmesh agentpath shadow mwshadowtechnique recastmesh shadowsbin osgacontroller
+    nodecallback occlusionculling
     )
 
 add_component_dir (nif
@@ -147,6 +148,7 @@ IF (BUILD_OPENMW OR BUILD_OPENCS)
 # End of tes3mp change
 add_component_dir (terrain
     storage world buffercache defs terraingrid material terraindrawable texturemanager chunkmanager compositemaprenderer quadtreeworld quadtreenode viewdata cellborder
+    terrainoccluder
     )
 
 add_component_dir (loadinglistener
@@ -390,6 +392,7 @@ IF (BUILD_OPENMW OR BUILD_OPENCS)
             )
 ENDIF (BUILD_OPENMW OR BUILD_OPENCS)
 target_link_libraries(components Base64)
+target_link_libraries(components maskedoc)
 # End of tes3mp change (major)
 
 if (WIN32)

@@ -38,9 +38,14 @@
 #include <components/sceneutil/unrefqueue.hpp>
 #include <components/sceneutil/writescene.hpp>
 #include <components/sceneutil/shadow.hpp>
+#include <components/sceneutil/occlusionculling.hpp>
 
 #include <components/terrain/terraingrid.hpp>
 #include <components/terrain/quadtreeworld.hpp>
+#include <components/terrain/terrainoccluder.hpp>
+
+#include <components/esm/cellid.hpp>
+#include <components/misc/constants.hpp>
 
 #include <components/esm/loadcell.hpp>
 
@@ -66,6 +71,7 @@
 #include "recastmesh.hpp"
 #include "fogmanager.hpp"
 #include "objectpaging.hpp"
+#include "occlusionculling.hpp"
 #include "screenshotmanager.hpp"
 #include "groundcover.hpp"
 
@@ -393,6 +399,47 @@ namespace MWRender
 
         source->setStateSetModes(*mRootNode->getOrCreateStateSet(), osg::StateAttribute::ON);
 
+        if (Settings::Manager::getBool("occlusion culling", "Camera"))
+        {
+            // Name the main camera so occlusion culling can tell it apart from shadow/water/RTT cameras
+            mViewer->getCamera()->setName(Constants::SceneCamera);
+
+            const int bufW = std::clamp(Settings::Manager::getInt("occlusion buffer width", "Camera"), 64, 2048);
+            const int bufH = std::clamp(Settings::Manager::getInt("occlusion buffer height", "Camera"), 64, 1024);
+            mOcclusionCuller = new SceneUtil::OcclusionCuller(bufW, bufH);
+
+            const float cellWorldSize = Constants::CellSizeInUnits;
+            mTerrainOccluder = std::make_unique<Terrain::TerrainOccluder>(mTerrainStorage.get(), cellWorldSize);
+            mTerrainOccluder->setWorldspace(ESM::CellId::sDefaultWorldspace);
+            mTerrainOccluder->setLodLevel(std::clamp(Settings::Manager::getInt("occlusion terrain lod", "Camera"), 0, 6));
+
+            const int radius = std::clamp(Settings::Manager::getInt("occlusion terrain radius", "Camera"), 1, 20);
+            const bool enableTerrain = Settings::Manager::getBool("occlusion culling terrain", "Camera");
+            const bool debugOverlay = Settings::Manager::getBool("occlusion debug overlay", "Camera");
+            const bool debugMessages = Settings::Manager::getBool("occlusion debug messages", "Camera");
+            const bool enableInteriors = Settings::Manager::getBool("occlusion culling interiors", "Camera");
+            const unsigned int maxTriangles = static_cast<unsigned int>(
+                std::clamp(Settings::Manager::getInt("occlusion max triangles", "Camera"), 0, 500000));
+            mSceneOcclusionCallback = new SceneOcclusionCallback(
+                mOcclusionCuller, mTerrainOccluder.get(), radius, enableTerrain, debugOverlay, debugMessages,
+                enableInteriors);
+            sceneRoot->addCullCallback(mSceneOcclusionCallback);
+
+            const float occluderMinRadius = std::clamp(Settings::Manager::getFloat("occlusion occluder min radius", "Camera"), 50.f, 50000.f);
+            const float occluderMaxRadius = std::clamp(Settings::Manager::getFloat("occlusion occluder max radius", "Camera"), 500.f, 100000.f);
+            const float occluderShrinkFactor = std::clamp(Settings::Manager::getFloat("occlusion occluder shrink factor", "Camera"), 0.1f, 2.f);
+            const int occluderMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder mesh resolution", "Camera"), 4, 32);
+            const int occluderMaxMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder max mesh resolution", "Camera"), 4, 64);
+            const float occluderInsideThreshold = std::clamp(Settings::Manager::getFloat("occlusion occluder inside threshold", "Camera"), 0.1f, 5.f);
+            const float occluderMaxDistance = std::clamp(Settings::Manager::getFloat("occlusion occluder max distance", "Camera"), 1000.f, 100000.f);
+            const bool enableStatics = Settings::Manager::getBool("occlusion culling statics", "Camera");
+            mObjects->setOcclusionCuller(mOcclusionCuller, occluderMinRadius, occluderMaxRadius, occluderShrinkFactor,
+                occluderMeshRes, occluderMaxMeshRes, occluderInsideThreshold, occluderMaxDistance, enableStatics,
+                maxTriangles);
+            if (mObjectPaging)
+                mObjectPaging->setOcclusionCuller(mOcclusionCuller, maxTriangles);
+        }
+
         mStateUpdater = new StateUpdater;
         sceneRoot->addUpdateCallback(mStateUpdater);
 
@@ -602,6 +649,13 @@ namespace MWRender
             mTerrain->loadCell(store->getCell()->getGridX(), store->getCell()->getGridY());
             if (mGroundcoverWorld)
                 mGroundcoverWorld->loadCell(store->getCell()->getGridX(), store->getCell()->getGridY());
+        }
+
+        if (mSceneOcclusionCallback)
+        {
+            const bool isQuasiExterior = (store->getCell()->mData.mFlags & ESM::Cell::QuasiEx) != 0;
+            const bool isInterior = !store->getCell()->isExterior() && !isQuasiExterior;
+            mSceneOcclusionCallback->setCellType(isInterior, isQuasiExterior);
         }
     }
     void RenderingManager::removeCell(const MWWorld::CellStore *store)

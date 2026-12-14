@@ -48,6 +48,7 @@ namespace ESM
 namespace Terrain
 {
     class World;
+    class TerrainOccluder;
 }
 
 namespace Fallback
@@ -57,6 +58,7 @@ namespace Fallback
 
 namespace SceneUtil
 {
+    class OcclusionCuller;
     class ShadowManager;
     class WorkQueue;
     class UnrefQueue;
@@ -89,6 +91,7 @@ namespace MWRender
     class RecastMesh;
     class ObjectPaging;
     class Groundcover;
+    class SceneOcclusionCallback;
 
     class RenderingManager : public MWRender::RenderingInterface
     {
@@ -287,6 +290,9 @@ namespace MWRender
         std::unique_ptr<ScreenshotManager> mScreenshotManager;
         std::unique_ptr<EffectManager> mEffectManager;
         std::unique_ptr<SceneUtil::ShadowManager> mShadowManager;
+        osg::ref_ptr<SceneUtil::OcclusionCuller> mOcclusionCuller;
+        osg::ref_ptr<SceneOcclusionCallback> mSceneOcclusionCallback;
+        std::unique_ptr<Terrain::TerrainOccluder> mTerrainOccluder;
         osg::ref_ptr<NpcAnimation> mPlayerAnimation;
         osg::ref_ptr<SceneUtil::PositionAttitudeTransform> mPlayerNode;
         std::unique_ptr<Camera> mCamera;

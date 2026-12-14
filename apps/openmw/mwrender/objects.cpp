@@ -3,6 +3,7 @@
 #include <osg/Group>
 #include <osg/UserDataContainer>
 
+#include <components/esm/loaddoor.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/sceneutil/unrefqueue.hpp>
 
@@ -12,6 +13,7 @@
 #include "animation.hpp"
 #include "npcanimation.hpp"
 #include "creatureanimation.hpp"
+#include "occlusionculling.hpp"
 #include "vismask.hpp"
 
 
@@ -45,6 +47,10 @@ void Objects::insertBegin(const MWWorld::Ptr& ptr)
     {
         cellnode = new osg::Group;
         cellnode->setName("Cell Root");
+        if (mOcclusionCuller)
+            cellnode->addCullCallback(new CellOcclusionCallback(mOcclusionCuller, mOccluderMinRadius,
+            mOccluderMaxRadius, mOccluderShrinkFactor, mOccluderMeshResolution, mOccluderMaxMeshResolution,
+            mOccluderInsideThreshold, mOccluderMaxDistance, mEnableStaticOccluders, mMaxTriangles));
         mRootNode->addChild(cellnode);
         mCellSceneNodes[ptr.getCell()] = cellnode;
     }
@@ -55,6 +61,9 @@ void Objects::insertBegin(const MWWorld::Ptr& ptr)
     cellnode->addChild(insert);
 
     insert->getOrCreateUserDataContainer()->addUserObject(new PtrHolder(ptr));
+
+    if (ptr.getTypeName() == typeid(ESM::Door).name())
+        insert->setUserValue("skipOcclusion", true);
 
     const float *f = ptr.getRefData().getPosition().pos;
 
@@ -183,6 +192,10 @@ void Objects::updatePtr(const MWWorld::Ptr &old, const MWWorld::Ptr &cur)
     osg::Group* cellnode;
     if(mCellSceneNodes.find(newCell) == mCellSceneNodes.end()) {
         cellnode = new osg::Group;
+        if (mOcclusionCuller)
+            cellnode->addCullCallback(new CellOcclusionCallback(mOcclusionCuller, mOccluderMinRadius,
+            mOccluderMaxRadius, mOccluderShrinkFactor, mOccluderMeshResolution, mOccluderMaxMeshResolution,
+            mOccluderInsideThreshold, mOccluderMaxDistance, mEnableStaticOccluders, mMaxTriangles));
         mRootNode->addChild(cellnode);
         mCellSceneNodes[newCell] = cellnode;
     } else {
@@ -227,6 +240,23 @@ const Animation* Objects::getAnimation(const MWWorld::ConstPtr &ptr) const
         return iter->second;
 
     return nullptr;
+}
+
+void Objects::setOcclusionCuller(SceneUtil::OcclusionCuller* culler, float occluderMinRadius,
+    float occluderMaxRadius, float occluderShrinkFactor, int occluderMeshResolution, int occluderMaxMeshResolution,
+    float occluderInsideThreshold, float occluderMaxDistance, bool enableStaticOccluders,
+    unsigned int maxTriangles)
+{
+    mOcclusionCuller = culler;
+    mOccluderMinRadius = occluderMinRadius;
+    mOccluderMaxRadius = occluderMaxRadius;
+    mOccluderShrinkFactor = occluderShrinkFactor;
+    mOccluderMeshResolution = occluderMeshResolution;
+    mOccluderMaxMeshResolution = occluderMaxMeshResolution;
+    mOccluderInsideThreshold = occluderInsideThreshold;
+    mOccluderMaxDistance = occluderMaxDistance;
+    mEnableStaticOccluders = enableStaticOccluders;
+    mMaxTriangles = maxTriangles;
 }
 
 }

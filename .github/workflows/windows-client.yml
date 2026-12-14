@@ -1,0 +1,60 @@
+name: Windows client build
+
+on:
+  push:
+    branches: [occlusion-culling]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: "1"
+      STEP: tes3mp-client
+      SKIP_QT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build CrabNet
+        run: |
+          git clone --depth 1 https://github.com/TES3MP/CrabNet.git "$RUNNER_TEMP/CrabNet"
+          cd "$RUNNER_TEMP/CrabNet"
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DCRABNET_ENABLE_DLL=OFF -DCRABNET_ENABLE_SAMPLES=OFF
+          cmake --build build --config Release --target RakNetLibStatic -- -m
+          LIB=$(find build -name 'RakNetLibStatic.lib' | head -1)
+          echo "Found: $LIB"
+          mkdir -p lib
+          cp "$LIB" lib/RakNetLibStatic.lib
+          cp "$LIB" lib/RakNetLibStaticd.lib
+          ls include/raknet/RakPeer.h lib
+
+      - name: Download dependencies and configure
+        run: |
+          export RAKNET_ROOT="$(cygpath -m "$RUNNER_TEMP/CrabNet")"
+          CI/before_script.msvc.sh -c Release -p Win64 -v 2022 -V
+
+      - name: Build tes3mp client
+        run: |
+          cmake --build MSVC2022_64 --config Release --target tes3mp -- -m
+
+      - name: Package
+        run: |
+          OUT=package/TES3MP-0.8.1-occlusion
+          mkdir -p "$OUT"
+          cd MSVC2022_64/Release
+          ls
+          cp tes3mp.exe defaults.bin *.dll "../../$OUT/"
+          cp -r osgPlugins-3.6.5 resources "../../$OUT/"
+          cd ../..
+          cp OCCLUSION-CULLING.md "$OUT/"
+          ls -R "$OUT" | head -50
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TES3MP-0.8.1-occlusion-win64
+          path: package/
+          retention-days: 30

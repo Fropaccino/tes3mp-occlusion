@@ -602,6 +602,7 @@ IF(BUILD_OPENMW OR BUILD_OPENCS)
 # End of tes3mp addition
 add_subdirectory (extern/osg-ffmpeg-videoplayer)
 add_subdirectory (extern/oics)
+add_subdirectory (extern/maskedoc)
 # Start of tes3mp addition
 #
 # Don't require certain dependencies for the server

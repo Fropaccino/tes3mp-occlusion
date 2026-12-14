@@ -342,6 +342,20 @@ if [ -z $VS_VERSION ]; then
 fi
 
 case $VS_VERSION in
+	17|17.0|2022 )
+		# VS 2022 links against the prebuilt VS 2019 (v142) dependencies (binary compatible)
+		GENERATOR="Visual Studio 17 2022"
+		TOOLSET="vc142"
+		MSVC_REAL_VER="17"
+		MSVC_VER="14.2"
+		MSVC_YEAR="2015"
+		MSVC_REAL_YEAR="2019"
+		MSVC_DISPLAY_YEAR="2022"
+		BOOST_VER="1.71.0"
+		BOOST_VER_URL="1_71_0"
+		BOOST_VER_SDK="107100"
+		;;
+
 	16|16.0|2019 )
 		GENERATOR="Visual Studio 16 2019"
 		TOOLSET="vc142"
@@ -793,6 +807,7 @@ printf "OSG 3.6.5... "
 cd $DEPS
 echo
 # Qt
+if [ -z "${SKIP_QT:-}" ]; then
 if [ -z $APPVEYOR ]; then
 	printf "Qt 5.15.0... "
 else
@@ -890,6 +905,7 @@ fi
 		echo Done.
 	fi
 }
+fi # SKIP_QT
 cd $DEPS
 echo
 # SDL2
@@ -1012,6 +1028,19 @@ if [ ! -z $CI ]; then
 				-DBUILD_MWINIIMPORTER=no \
 				-DBUILD_OPENCS=no \
 				-DBUILD_WIZARD=no
+			;;
+		tes3mp-client )
+			echo "  Building subproject: TES3MP client only."
+			add_cmake_opts -DBUILD_ESSIMPORTER=no \
+				-DBUILD_LAUNCHER=no \
+				-DBUILD_MWINIIMPORTER=no \
+				-DBUILD_OPENCS=no \
+				-DBUILD_WIZARD=no \
+				-DBUILD_BROWSER=no \
+				-DBUILD_OPENMW_MP=no \
+				-DBUILD_BSATOOL=no \
+				-DBUILD_ESMTOOL=no \
+				-DBUILD_NIFTEST=no
 			;;
 		opencs )
 			echo "  Building subproject: OpenCS."

@@ -1,5 +1,10 @@
 #include "objectpaging.hpp"
 
+#include "occlusionculling.hpp"
+
+#include <components/sceneutil/occlusionculling.hpp>
+
+#include <algorithm>
 #include <unordered_map>
 
 #include <osg/Version>
@@ -397,6 +402,21 @@ namespace MWRender
         mMinSizeCostMultiplier = Settings::Manager::getFloat("object paging min size cost multiplier", "Terrain");
     }
 
+    void ObjectPaging::setOcclusionCuller(SceneUtil::OcclusionCuller* culler, unsigned int maxTriangles)
+    {
+        mOcclusionCuller = culler;
+        mMaxTriangles = maxTriangles;
+        if (culler && Settings::Manager::getBool("occlusion culling statics", "Camera"))
+        {
+            mOccluderMinRadius = std::clamp(Settings::Manager::getFloat("occlusion occluder min radius", "Camera"), 50.f, 50000.f);
+            mOccluderMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder mesh resolution", "Camera"), 4, 32);
+            mOccluderMaxMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder max mesh resolution", "Camera"), 4, 64);
+            mOccluderShrinkFactor = std::clamp(Settings::Manager::getFloat("occlusion occluder shrink factor", "Camera"), 0.1f, 2.f);
+            mOccluderMaxDistance = std::clamp(Settings::Manager::getFloat("occlusion occluder max distance", "Camera"), 1000.f, 100000.f);
+            mBuildOccluders = true;
+        }
+    }
+
     osg::ref_ptr<osg::Node> ObjectPaging::createChunk(float size, const osg::Vec2f& center, bool activeGrid, const osg::Vec3f& viewPoint, bool compile)
     {
         osg::Vec2i startCell = osg::Vec2i(std::floor(center.x() - size/2.f), std::floor(center.y() - size/2.f));
@@ -566,6 +586,12 @@ namespace MWRender
         osgUtil::StateToCompile stateToCompile(0, nullptr);
         CopyOp copyop;
         copyop.mCopyMask = copyMask;
+
+        const bool buildOccluders = mBuildOccluders;
+        osg::ref_ptr<PagedOccluderData> pagedOccluderData;
+        if (buildOccluders)
+            pagedOccluderData = new PagedOccluderData;
+
         for (const auto& pair : nodes)
         {
             const osg::Node* cnode = pair.first;
@@ -607,6 +633,34 @@ namespace MWRender
                 copyop.mViewVector = (viewPoint - worldCenter);
                 copyop.copy(cnode, trans);
                 copyop.mNodePath.pop_back();
+
+                // Build occluder mesh for building-sized objects
+                if (buildOccluders)
+                {
+                    float scaledRadius = cnode->getBound().radius() * ref.mScale;
+                    if (scaledRadius >= mOccluderMinRadius)
+                    {
+                        // Scale grid resolution with object size so grid cell size stays ~constant.
+                        int adaptiveRes = mOccluderMeshRes;
+                        if (scaledRadius > mOccluderMinRadius)
+                        {
+                            float scale = scaledRadius / mOccluderMinRadius;
+                            adaptiveRes = std::clamp(
+                                static_cast<int>(mOccluderMeshRes * scale), mOccluderMeshRes, mOccluderMaxMeshRes);
+                        }
+                        auto occMesh = buildSimplifiedMesh(trans, adaptiveRes, mOccluderShrinkFactor);
+                        if (!occMesh.indices.empty())
+                        {
+                            // Offset from chunk-relative to world-space
+                            for (auto& v : occMesh.vertices)
+                                v += worldCenter;
+                            occMesh.aabb = osg::BoundingBox();
+                            for (const auto& v : occMesh.vertices)
+                                occMesh.aabb.expandBy(v);
+                            pagedOccluderData->mOccluderMeshes.push_back(std::move(occMesh));
+                        }
+                    }
+                }
 
                 if (activeGrid)
                 {
@@ -686,6 +740,12 @@ namespace MWRender
             group->addCullCallback(new SceneUtil::LightListCallback);
         }
         udc->addUserObject(templateRefs);
+        if (pagedOccluderData && !pagedOccluderData->mOccluderMeshes.empty())
+        {
+            udc->addUserObject(pagedOccluderData);
+            if (mOcclusionCuller)
+                group->addCullCallback(new PagedOccluderCallback(mOcclusionCuller, mOccluderMaxDistance, mMaxTriangles));
+        }
 
         return group;
     }
