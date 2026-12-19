@@ -52,6 +52,15 @@ that vanish when they should be visible (false occlusion), especially near
 doors, archways and canton tunnels, and when the camera is inside or right
 against a large building.
 
+## Journal topics after relog (other client fix in this build)
+
+Stock TES3MP only saves topic IDs on the server, so after a relog NPCs still
+offered your topics but the journal's Topics tab was empty. This client writes
+every topic response you hear to
+`Documents\My Games\OpenMW\tes3mp-topics\<server>_<character>.txt` and puts
+them back when you log in. Responses heard before you switched to this client,
+or on another PC, aren't in the file: ask the NPC again once and they stay.
+
 ## Licence
 
 Intel Masked Occlusion Culling is Apache-2.0 (`extern/maskedoc/license.txt`),

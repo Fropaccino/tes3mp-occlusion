@@ -785,6 +785,10 @@ void LocalPlayer::addTopics()
 
         env.getDialogueManager()->addTopic(topicId);
 
+        // Put back the responses this character has already heard for this topic, so the
+        // journal's Topics tab isn't empty after a relog
+        env.getJournal()->restoreTopicResponses(Misc::StringUtils::lowerCase(topicId));
+
         if (env.getWindowManager()->containsMode(MWGui::GM_Dialogue))
             env.getDialogueManager()->updateActorKnownTopics();
     }

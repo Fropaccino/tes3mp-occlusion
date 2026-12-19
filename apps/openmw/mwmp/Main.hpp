@@ -41,6 +41,8 @@ namespace mwmp
 
         void updateWorld(float dt) const;
 
+        std::string getServerAddress() const;
+
     private:
         static std::string resourceDir;
         static std::string address;

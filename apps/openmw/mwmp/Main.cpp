@@ -165,6 +165,11 @@ void Main::postInit()
     RecordHelper::createPlaceholderInteriorCell();
 }
 
+std::string Main::getServerAddress() const
+{
+    return server + ":" + std::to_string(port);
+}
+
 bool Main::isInitialized()
 {
     return pMain != nullptr;

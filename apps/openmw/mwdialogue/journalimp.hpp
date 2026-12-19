@@ -39,6 +39,17 @@ namespace MWDialogue
             */
 
             /*
+                Start of tes3mp addition
+
+                Refill the journal's Topics tab after a relog: put back the topic responses this
+                character has already heard, which the client keeps in a local file
+            */
+            void restoreTopicResponses(const std::string& topicId) override;
+            /*
+                End of tes3mp addition
+            */
+
+            /*
                 Start of tes3mp change (minor)
 
                 Make it possible to override current time when adding journal entries, by adding

@@ -16,6 +16,201 @@
 
 #include "../mwgui/messagebox.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Includes for keeping heard topic responses in a local file
+*/
+#include <map>
+#include <set>
+#include <vector>
+
+#include <boost/filesystem.hpp>
+#include <boost/filesystem/fstream.hpp>
+
+#include <components/debug/debuglog.hpp>
+#include <components/files/configurationmanager.hpp>
+#include <components/misc/stringops.hpp>
+
+#include "../mwmp/Main.hpp"
+/*
+    End of tes3mp addition
+*/
+
+
+/*
+    Start of tes3mp addition
+
+    TES3MP's server only stores topic IDs, so a relog gave back the topics in dialogue but left
+    the journal's Topics tab empty. The client now writes every topic response the player hears
+    to <user data>/tes3mp-topics/<server>_<character>.txt and puts them back when the server
+    sends the player's known topics at login.
+
+    One line per response: topic, info ID, actor name and text, separated by tabs,
+    with backslash escapes for tabs, line breaks and backslashes.
+*/
+namespace
+{
+    struct StoredTopicResponse
+    {
+        std::string topic;
+        std::string infoId;
+        std::string actorName;
+        std::string text;
+    };
+
+    struct TopicResponseFile
+    {
+        std::vector<StoredTopicResponse> responses;
+        std::set<std::pair<std::string, std::string>> known;
+    };
+
+    std::map<std::string, TopicResponseFile> topicResponseFiles;
+    bool restoringTopicResponses = false;
+
+    std::string escapeField(const std::string& value)
+    {
+        std::string result;
+        result.reserve(value.size());
+        for (char c : value)
+        {
+            switch (c)
+            {
+                case '\\': result += "\\\\"; break;
+                case '\t': result += "\\t"; break;
+                case '\n': result += "\\n"; break;
+                case '\r': result += "\\r"; break;
+                default: result += c;
+            }
+        }
+        return result;
+    }
+
+    std::string unescapeField(const std::string& value)
+    {
+        std::string result;
+        result.reserve(value.size());
+        for (size_t i = 0; i < value.size(); ++i)
+        {
+            if (value[i] == '\\' && i + 1 < value.size())
+            {
+                char next = value[++i];
+                if (next == 't') result += '\t';
+                else if (next == 'n') result += '\n';
+                else if (next == 'r') result += '\r';
+                else result += next;
+            }
+            else
+                result += value[i];
+        }
+        return result;
+    }
+
+    std::string safeFileNamePart(const std::string& value)
+    {
+        std::string result;
+        for (char c : Misc::StringUtils::lowerCase(value))
+        {
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.')
+                result += c;
+            else
+                result += '_';
+        }
+        return result;
+    }
+
+    // Returns an empty path when there's no connection or no character name yet
+    boost::filesystem::path getTopicResponsePath()
+    {
+        if (!mwmp::Main::isInitialized())
+            return boost::filesystem::path();
+
+        MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+        if (player.isEmpty())
+            return boost::filesystem::path();
+
+        std::string playerName = player.getClass().getName(player);
+        if (playerName.empty())
+            return boost::filesystem::path();
+
+        static boost::filesystem::path folder;
+        if (folder.empty())
+        {
+            Files::ConfigurationManager cfgMgr(true);
+            folder = cfgMgr.getUserDataPath() / "tes3mp-topics";
+        }
+
+        return folder / (safeFileNamePart(mwmp::Main::get().getServerAddress()) + "_" +
+            safeFileNamePart(playerName) + ".txt");
+    }
+
+    TopicResponseFile& loadTopicResponseFile(const boost::filesystem::path& path)
+    {
+        auto found = topicResponseFiles.find(path.string());
+        if (found != topicResponseFiles.end())
+            return found->second;
+
+        TopicResponseFile& file = topicResponseFiles[path.string()];
+
+        boost::filesystem::ifstream stream(path);
+        std::string line;
+        while (stream && std::getline(stream, line))
+        {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+
+            std::vector<std::string> fields;
+            size_t start = 0;
+            while (true)
+            {
+                size_t tab = line.find('\t', start);
+                fields.push_back(unescapeField(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start)));
+                if (tab == std::string::npos)
+                    break;
+                start = tab + 1;
+            }
+
+            if (fields.size() != 4 || fields[0].empty() || fields[1].empty())
+                continue;
+
+            if (!file.known.insert(std::make_pair(fields[0], fields[1])).second)
+                continue;
+
+            file.responses.push_back({ fields[0], fields[1], fields[2], fields[3] });
+        }
+
+        return file;
+    }
+
+    void storeTopicResponse(const MWDialogue::JournalEntry& entry)
+    {
+        try
+        {
+            boost::filesystem::path path = getTopicResponsePath();
+            if (path.empty())
+                return;
+
+            TopicResponseFile& file = loadTopicResponseFile(path);
+            if (!file.known.insert(std::make_pair(entry.mTopic, entry.mInfoId)).second)
+                return;
+
+            file.responses.push_back({ entry.mTopic, entry.mInfoId, entry.mActorName, entry.mText });
+
+            boost::filesystem::create_directories(path.parent_path());
+            boost::filesystem::ofstream stream(path, std::ios::app | std::ios::binary);
+            stream << escapeField(entry.mTopic) << '\t' << escapeField(entry.mInfoId) << '\t'
+                << escapeField(entry.mActorName) << '\t' << escapeField(entry.mText) << '\n';
+        }
+        catch (const std::exception& e)
+        {
+            Log(Debug::Warning) << "Could not save topic response for " << entry.mTopic << ": " << e.what();
+        }
+    }
+}
+/*
+    End of tes3mp addition
+*/
+
 namespace MWDialogue
 {
     Quest& Journal::getQuest (const std::string& id)
@@ -159,7 +354,68 @@ namespace MWDialogue
         JournalEntry entry(topicId, infoId, actor);
         entry.mActorName = actor.getClass().getName(actor);
         topic.addEntry (entry);
+
+        /*
+            Start of tes3mp addition
+
+            Remember this response so it can be put back in the Topics tab after a relog
+        */
+        if (!restoringTopicResponses)
+            storeTopicResponse(entry);
+        /*
+            End of tes3mp addition
+        */
     }
+
+    /*
+        Start of tes3mp addition
+
+        Refill the journal's Topics tab after a relog: put back the topic responses this
+        character has already heard, which the client keeps in a local file
+    */
+    void Journal::restoreTopicResponses(const std::string& topicId)
+    {
+        try
+        {
+            boost::filesystem::path path = getTopicResponsePath();
+            if (path.empty())
+                return;
+
+            const MWWorld::Store<ESM::Dialogue>& dialogues =
+                MWBase::Environment::get().getWorld()->getStore().get<ESM::Dialogue>();
+
+            // Skip topics whose dialogue record no longer exists, e.g. after a mod was removed
+            if (dialogues.search(topicId) == nullptr)
+                return;
+
+            TopicResponseFile& file = loadTopicResponseFile(path);
+            restoringTopicResponses = true;
+
+            for (const StoredTopicResponse& stored : file.responses)
+            {
+                if (stored.topic != topicId)
+                    continue;
+
+                ESM::JournalEntry record;
+                record.mType = ESM::JournalEntry::Type_Topic;
+                record.mTopic = stored.topic;
+                record.mInfo = stored.infoId;
+                record.mActorName = stored.actorName;
+                record.mText = stored.text;
+
+                getTopic(topicId).addEntry(JournalEntry(record));
+            }
+        }
+        catch (const std::exception& e)
+        {
+            Log(Debug::Warning) << "Could not restore topic responses for " << topicId << ": " << e.what();
+        }
+
+        restoringTopicResponses = false;
+    }
+    /*
+        End of tes3mp addition
+    */
 
     void Journal::removeLastAddedTopicResponse(const std::string &topicId, const std::string &actorName)
     {
