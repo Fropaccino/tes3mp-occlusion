@@ -2,12 +2,14 @@
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
-This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. It's optional but recommended. Only rendering is changed, so it connects to Morrowind Together just like the normal client.
+This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. It's optional but recommended. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
 
-**Install**
+**Installed the game with the launcher?** Click **Install game**, then **Update**. You don't need the steps below.
+
+**Install by hand**
 1. Close the game and the launcher.
 2. Make a backup copy of your TES3MP folder (the one the launcher uses).
 3. Extract the zip, then copy everything inside the `TES3MP-0.8.1-occlusion` folder into your TES3MP folder. Replace files when asked.
