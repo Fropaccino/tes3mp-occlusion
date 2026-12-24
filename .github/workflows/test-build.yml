@@ -1,13 +1,14 @@
 name: Test build
 
-# Builds the Windows client without publishing anything: no release, no Discord post.
-# The result is only an artifact on the workflow run.
+# Builds the Windows client without publishing anything: the zip goes into a draft release, which only people with
+# write access to this repository can see. No Discord post, and launchers never pick up a draft.
 on:
   push:
     branches: ['narsis-test']
+    paths-ignore: ['.github/**']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -72,6 +73,15 @@ jobs:
           cd package/TES3MP-0.8.1-occlusion-test
           cat resources/version
           timeout 60 ./tes3mp.exe --version; echo "exit code $?"
+
+      - name: Put the zip in a draft release
+        run: |
+          cd package
+          7z a -tzip ../TES3MP-0.8.1-occlusion-test-win64.zip TES3MP-0.8.1-occlusion-test > /dev/null
+          cd ..
+          gh release create "test-${GITHUB_RUN_NUMBER}" TES3MP-0.8.1-occlusion-test-win64.zip --draft --target "$GITHUB_SHA" --title "Test build ${GITHUB_RUN_NUMBER} (not for players)" --notes "Do not publish."
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - uses: actions/upload-artifact@v4
         with:

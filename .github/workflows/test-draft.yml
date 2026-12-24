@@ -1,0 +1,24 @@
+name: Test build to draft
+
+# Copies the zip of an earlier "Test build" run into a draft release (only visible with write access to this repository)
+on:
+  push:
+    branches: ['narsis-test']
+    paths: ['.github/workflows/test-draft.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "51497994456"
+    steps:
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-test-win64.zip . && cd ..
+          gh release create "test-run-$RUN_ID" TES3MP-0.8.1-occlusion-test-win64.zip --draft --title "Test build (not for players)" --notes "Do not publish."
