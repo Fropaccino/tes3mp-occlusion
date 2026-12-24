@@ -1,8 +1,11 @@
 #include "engine.hpp"
 
+#include <algorithm>
+#include <array>
 #include <iomanip>
 #include <fstream>
 #include <chrono>
+#include <sstream>
 #include <thread>
 
 #include <boost/filesystem/fstream.hpp>
@@ -61,6 +64,7 @@
 
 #include "mwsound/soundmanagerimp.hpp"
 
+#include "mwworld/cellstore.hpp"
 #include "mwworld/class.hpp"
 #include "mwworld/player.hpp"
 #include "mwworld/worldimp.hpp"
@@ -208,6 +212,127 @@ namespace
             const osg::Timer& mTimer;
             osg::Stats& mStats;
     };
+
+    /// Writes to the log what the time is spent on: every 5 seconds while the game runs below 30 FPS,
+    /// otherwise once a minute for comparison.
+    class SlowFrameLog
+    {
+        public:
+            explicit SlowFrameLog(osgViewer::Viewer& viewer)
+                : mViewer(viewer)
+                , mStart(std::chrono::steady_clock::now())
+                , mLastFrame(mStart)
+                , mLastReport(mStart)
+            {
+            }
+
+            void frame()
+            {
+                const auto now = std::chrono::steady_clock::now();
+                mWorstFrame = std::max(mWorstFrame, std::chrono::duration<double>(now - mLastFrame).count());
+                mLastFrame = now;
+                ++mFrames;
+
+                // F3 turns these off again when it closes
+                osg::Stats* const viewerStats = mViewer.getViewerStats();
+                osg::Stats* const cameraStats = mViewer.getCamera()->getStats();
+                for (const char* const name : {"engine", "event", "update"})
+                    if (!viewerStats->collectStats(name))
+                        viewerStats->collectStats(name, true);
+                for (const char* const name : {"rendering", "gpu"})
+                    if (!cameraStats->collectStats(name))
+                        cameraStats->collectStats(name, true);
+
+                // The results of the graphics card arrive a few frames late
+                const unsigned int current = mViewer.getFrameStamp()->getFrameNumber();
+                if (current > sDelay)
+                    for (std::size_t i = 0; i < sValues.size(); ++i)
+                    {
+                        double value = 0;
+                        if ((sValues[i].mCamera ? cameraStats : viewerStats)->getAttribute(current - sDelay, sValues[i].mName, value))
+                        {
+                            mSums[i] += value;
+                            ++mCounts[i];
+                        }
+                    }
+
+                const double window = std::chrono::duration<double>(now - mStart).count();
+                if (window < 5)
+                    return;
+                const double fps = mFrames / window;
+                if (fps < 30 || now - mLastReport > std::chrono::minutes(1))
+                {
+                    report(fps);
+                    mLastReport = now;
+                }
+                mStart = now;
+                mFrames = 0;
+                mWorstFrame = 0;
+                mSums.fill(0);
+                mCounts.fill(0);
+            }
+
+        private:
+            struct Value
+            {
+                const char* mLabel;
+                std::string mName;
+                bool mCamera;
+                double mScale;
+            };
+
+            void report(double fps) const
+            {
+                std::ostringstream out;
+                out << std::fixed << std::setprecision(1) << "Speed: " << fps << " FPS, slowest frame " << mWorstFrame * 1000 << " ms.";
+                for (std::size_t i = 0; i < sValues.size(); ++i)
+                    if (mCounts[i] != 0)
+                        out << ' ' << sValues[i].mLabel << ' ' << mSums[i] / mCounts[i] * sValues[i].mScale;
+                out << ". View distance " << Settings::Manager::getFloat("viewing distance", "Camera")
+                    << ", occlusion " << Settings::Manager::getBool("occlusion culling", "Camera");
+                if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_Running)
+                {
+                    const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+                    if (player.isInCell())
+                        out << ", " << player.getCell()->getCell()->getDescription();
+                }
+                Log(Debug::Info) << out.str();
+            }
+
+            static constexpr unsigned int sDelay = 10;
+            static const std::array<Value, 19> sValues;
+
+            osgViewer::Viewer& mViewer;
+            std::chrono::steady_clock::time_point mStart;
+            std::chrono::steady_clock::time_point mLastFrame;
+            std::chrono::steady_clock::time_point mLastReport;
+            int mFrames = 0;
+            double mWorstFrame = 0;
+            std::array<double, 19> mSums {};
+            std::array<int, 19> mCounts {};
+    };
+
+    const std::array<SlowFrameLog::Value, 19> SlowFrameLog::sValues {{
+        {"input", "input_time_taken", false, 1000},
+        {"sound", "sound_time_taken", false, 1000},
+        {"state", "state_time_taken", false, 1000},
+        {"script", "script_time_taken", false, 1000},
+        {"mechanics", "mechanics_time_taken", false, 1000},
+        {"physics", "physics_time_taken", false, 1000},
+        {"physics thread", "physicsworker_time_taken", false, 1000},
+        {"waiting for physics", "physics_workers_wait", false, 1000},
+        {"ray casts", "physics_queries", false, 1},
+        {"ray casts waiting", "physics_query_wait", false, 1000},
+        {"actors", "physics_actors", false, 1},
+        {"physics steps", "physics_steps", false, 1},
+        {"world", "world_time_taken", false, 1000},
+        {"gui", "gui_time_taken", false, 1000},
+        {"events", "Event traversal time taken", false, 1000},
+        {"update", "Update traversal time taken", false, 1000},
+        {"cull", "Cull traversal time taken", true, 1000},
+        {"draw", "Draw traversal time taken", true, 1000},
+        {"graphics card", "GPU draw time taken", true, 1000},
+    }};
 
     void initStatsHandler(Resource::Profiler& profiler)
     {
@@ -1090,6 +1215,7 @@ void OMW::Engine::go()
     }
 
     // Start the main rendering loop
+    SlowFrameLog slowFrameLog(*mViewer);
     double simulationTime = 0.0;
     Misc::FrameRateLimiter frameRateLimiter = Misc::makeFrameRateLimiter(mEnvironment.getFrameRateLimit());
     const std::chrono::steady_clock::duration maxSimulationInterval(std::chrono::milliseconds(200));
@@ -1145,6 +1271,8 @@ void OMW::Engine::go()
                     camera->getStats()->report(stats, frameNumber - 2);
             }
         }
+
+        slowFrameLog.frame();
 
         frameRateLimiter.limit();
     }

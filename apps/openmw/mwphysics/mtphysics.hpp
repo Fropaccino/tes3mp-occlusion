@@ -70,6 +70,7 @@ namespace MWPhysics
             void afterPostStep();
             void afterPostSim();
             void waitForWorkers();
+            void countQuery(osg::Timer_t start) const;
 
             std::unique_ptr<WorldFrameData> mWorldFrameData;
             std::vector<ActorFrameData> mActorsFrameData;
@@ -108,6 +109,10 @@ namespace MWPhysics
             bool mQuit;
             std::atomic<int> mNextJob;
             std::atomic<int> mNextLOS;
+            // Timings for the slow frame log: queries from the game (ray casts etc.) and how long they waited for the physics thread
+            mutable std::atomic<int> mQueryCount {0};
+            mutable std::atomic<osg::Timer_t> mQueryWait {0};
+            osg::Timer_t mWorkersWait = 0;
             std::vector<std::thread> mThreads;
 
             std::size_t mWorkersFrameCounter = 0;

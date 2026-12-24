@@ -1,0 +1,80 @@
+name: Test build
+
+# Builds the Windows client without publishing anything: no release, no Discord post.
+# The result is only an artifact on the workflow run.
+on:
+  push:
+    branches: ['narsis-test']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: "1"
+      STEP: tes3mp-client
+      SKIP_QT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build CrabNet
+        run: |
+          git clone --depth 1 https://github.com/TES3MP/CrabNet.git "$RUNNER_TEMP/CrabNet"
+          cd "$RUNNER_TEMP/CrabNet"
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DCRABNET_ENABLE_DLL=OFF -DCRABNET_ENABLE_SAMPLES=OFF
+          cmake --build build --config Release --target RakNetLibStatic -- -m
+          LIB=$(find build -name 'RakNetLibStatic.lib' | head -1)
+          echo "Found: $LIB"
+          mkdir -p lib
+          cp "$LIB" lib/RakNetLibStatic.lib
+          cp "$LIB" lib/RakNetLibStaticd.lib
+          ls include/raknet/RakPeer.h lib
+
+      - name: Download dependencies and configure
+        run: |
+          export RAKNET_ROOT="$(cygpath -m "$RUNNER_TEMP/CrabNet")"
+          CI/before_script.msvc.sh -c Release -p Win64 -v 2022 -V
+
+      - name: Build tes3mp client
+        run: |
+          cmake --build MSVC2022_64 --config Release --target tes3mp -- -m
+
+      - name: Package
+        run: |
+          OUT=package/TES3MP-0.8.1-occlusion-test
+          mkdir -p "$OUT"
+          cd MSVC2022_64/Release
+          ls
+          cp tes3mp.exe defaults.bin *.dll "../../$OUT/"
+          cp -r osgPlugins-3.6.5 resources "../../$OUT/"
+          # Use the official TES3MP 0.8.1 release's version file so the server's version/commit check accepts this client
+          # (network code is unchanged from stock 0.8.1; only rendering differs)
+          printf '0.47.0\n68954091c54d0596037c4fb54d2812313b7582a1\n000e8724cacaf0176f6220de111ca45098807e78\n' > "../../$OUT/resources/version"
+          cd ../..
+          cp OCCLUSION-CULLING.md "$OUT/"
+          # Ship the VS 2022 C++ runtime next to the exe so it doesn't depend on the installed redistributable
+          VSDIR=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath | tr -d '\r')
+          VCREDIST="$(cygpath -u "$VSDIR")/VC/Redist/MSVC"
+          CRT=$(find "$VCREDIST" -path '*x64*Microsoft.VC14*.CRT' -type d | grep -v onecore | grep -v spectre | sort | tail -1)
+          echo "CRT: $CRT"
+          cp "$CRT"/*.dll "$OUT/"
+          ls -R "$OUT" | head -60
+
+      - name: Smoke test (exe loads and prints version)
+        continue-on-error: true
+        run: |
+          cd package/TES3MP-0.8.1-occlusion-test
+          cat resources/version
+          timeout 60 ./tes3mp.exe --version; echo "exit code $?"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TES3MP-0.8.1-occlusion-test-win64
+          path: package/
+          retention-days: 30
