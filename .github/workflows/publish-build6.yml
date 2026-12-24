@@ -1,0 +1,39 @@
+name: Publish tested build 6
+
+# One time: publishes the zip of the tested "Test build" run as build-6, without building again
+on:
+  push:
+    branches: ['narsis-test']
+    paths: ['.github/workflows/publish-build6.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "51497994456"
+      TARGET: "cd366b77647381095047999b1ae1a1a3e717a3a3"
+      EXE_MD5: "9b7bcee7d5081b934c4a6609a51e4c3c"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cd366b77647381095047999b1ae1a1a3e717a3a3
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_MD5  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | md5sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 5:
+          - Physics can use more than one thread again, like in the official TES3MP 0.8.1. Build 5 was limited to one, which is the likely cause of very low FPS in big cities such as Narsis.
+          - When the game runs below 30 FPS, the client log says which part is slow (lines starting with "Speed:").
+          N
+          gh release create build-6 TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 6)" --notes-file notes.md
