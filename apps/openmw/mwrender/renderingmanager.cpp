@@ -427,17 +427,18 @@ namespace MWRender
 
             const float occluderMinRadius = std::clamp(Settings::Manager::getFloat("occlusion occluder min radius", "Camera"), 50.f, 50000.f);
             const float occluderMaxRadius = std::clamp(Settings::Manager::getFloat("occlusion occluder max radius", "Camera"), 500.f, 100000.f);
-            const float occluderShrinkFactor = std::clamp(Settings::Manager::getFloat("occlusion occluder shrink factor", "Camera"), 0.1f, 2.f);
-            const int occluderMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder mesh resolution", "Camera"), 4, 32);
-            const int occluderMaxMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder max mesh resolution", "Camera"), 4, 64);
+            const float occluderMinTriangleSize = std::clamp(Settings::Manager::getFloat("occlusion occluder min triangle size", "Camera"), 0.f, 1000.f);
+            const float occluderMinTriangleArea = occluderMinTriangleSize * occluderMinTriangleSize / 2;
+            const unsigned int occluderMaxMeshTriangles = static_cast<unsigned int>(
+                std::clamp(Settings::Manager::getInt("occlusion occluder max mesh triangles", "Camera"), 12, 100000));
             const float occluderInsideThreshold = std::clamp(Settings::Manager::getFloat("occlusion occluder inside threshold", "Camera"), 0.1f, 5.f);
             const float occluderMaxDistance = std::clamp(Settings::Manager::getFloat("occlusion occluder max distance", "Camera"), 1000.f, 100000.f);
             const bool enableStatics = Settings::Manager::getBool("occlusion culling statics", "Camera");
-            mObjects->setOcclusionCuller(mOcclusionCuller, occluderMinRadius, occluderMaxRadius, occluderShrinkFactor,
-                occluderMeshRes, occluderMaxMeshRes, occluderInsideThreshold, occluderMaxDistance, enableStatics,
-                maxTriangles);
+            mObjects->setOcclusionCuller(mOcclusionCuller, occluderMinRadius, occluderMaxRadius, occluderMinTriangleArea,
+                occluderMaxMeshTriangles, occluderInsideThreshold, occluderMaxDistance, enableStatics, maxTriangles);
             if (mObjectPaging)
-                mObjectPaging->setOcclusionCuller(mOcclusionCuller, maxTriangles);
+                mObjectPaging->setOcclusionCuller(
+                    mOcclusionCuller, occluderMinTriangleArea, occluderMaxMeshTriangles, maxTriangles);
         }
 
         mStateUpdater = new StateUpdater;

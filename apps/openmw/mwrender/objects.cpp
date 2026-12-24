@@ -49,7 +49,7 @@ void Objects::insertBegin(const MWWorld::Ptr& ptr)
         cellnode->setName("Cell Root");
         if (mOcclusionCuller)
             cellnode->addCullCallback(new CellOcclusionCallback(mOcclusionCuller, mOccluderMinRadius,
-            mOccluderMaxRadius, mOccluderShrinkFactor, mOccluderMeshResolution, mOccluderMaxMeshResolution,
+            mOccluderMaxRadius, mOccluderMinTriangleArea, mOccluderMaxMeshTriangles,
             mOccluderInsideThreshold, mOccluderMaxDistance, mEnableStaticOccluders, mMaxTriangles));
         mRootNode->addChild(cellnode);
         mCellSceneNodes[ptr.getCell()] = cellnode;
@@ -194,7 +194,7 @@ void Objects::updatePtr(const MWWorld::Ptr &old, const MWWorld::Ptr &cur)
         cellnode = new osg::Group;
         if (mOcclusionCuller)
             cellnode->addCullCallback(new CellOcclusionCallback(mOcclusionCuller, mOccluderMinRadius,
-            mOccluderMaxRadius, mOccluderShrinkFactor, mOccluderMeshResolution, mOccluderMaxMeshResolution,
+            mOccluderMaxRadius, mOccluderMinTriangleArea, mOccluderMaxMeshTriangles,
             mOccluderInsideThreshold, mOccluderMaxDistance, mEnableStaticOccluders, mMaxTriangles));
         mRootNode->addChild(cellnode);
         mCellSceneNodes[newCell] = cellnode;
@@ -243,16 +243,15 @@ const Animation* Objects::getAnimation(const MWWorld::ConstPtr &ptr) const
 }
 
 void Objects::setOcclusionCuller(SceneUtil::OcclusionCuller* culler, float occluderMinRadius,
-    float occluderMaxRadius, float occluderShrinkFactor, int occluderMeshResolution, int occluderMaxMeshResolution,
+    float occluderMaxRadius, float occluderMinTriangleArea, unsigned int occluderMaxMeshTriangles,
     float occluderInsideThreshold, float occluderMaxDistance, bool enableStaticOccluders,
     unsigned int maxTriangles)
 {
     mOcclusionCuller = culler;
     mOccluderMinRadius = occluderMinRadius;
     mOccluderMaxRadius = occluderMaxRadius;
-    mOccluderShrinkFactor = occluderShrinkFactor;
-    mOccluderMeshResolution = occluderMeshResolution;
-    mOccluderMaxMeshResolution = occluderMaxMeshResolution;
+    mOccluderMinTriangleArea = occluderMinTriangleArea;
+    mOccluderMaxMeshTriangles = occluderMaxMeshTriangles;
     mOccluderInsideThreshold = occluderInsideThreshold;
     mOccluderMaxDistance = occluderMaxDistance;
     mEnableStaticOccluders = enableStaticOccluders;

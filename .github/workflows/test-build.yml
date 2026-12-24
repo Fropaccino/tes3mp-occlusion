@@ -4,7 +4,7 @@ name: Test build
 # write access to this repository can see. No Discord post, and launchers never pick up a draft.
 on:
   push:
-    branches: ['narsis-test']
+    branches: ['narsis-test', 'test/**']
     paths-ignore: ['.github/**']
 
 permissions:

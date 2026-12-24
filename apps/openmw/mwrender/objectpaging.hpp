@@ -55,7 +55,8 @@ namespace MWRender
 
         void getPagedRefnums(const osg::Vec4i &activeGrid, std::set<ESM::RefNum> &out);
 
-        void setOcclusionCuller(SceneUtil::OcclusionCuller* culler, unsigned int maxTriangles);
+        void setOcclusionCuller(SceneUtil::OcclusionCuller* culler, float occluderMinTriangleArea,
+            unsigned int occluderMaxMeshTriangles, unsigned int maxTriangles);
 
     private:
         Resource::SceneManager* mSceneManager;
@@ -63,9 +64,8 @@ namespace MWRender
         unsigned int mMaxTriangles = 30000;
         // Occluder settings, cached in setOcclusionCuller() (createChunk runs on worker threads)
         float mOccluderMinRadius = 400.f;
-        int mOccluderMeshRes = 6;
-        int mOccluderMaxMeshRes = 24;
-        float mOccluderShrinkFactor = 0.9f;
+        float mOccluderMinTriangleArea = 512.f;
+        unsigned int mOccluderMaxMeshTriangles = 2000;
         float mOccluderMaxDistance = 6144.f;
         bool mBuildOccluders = false;
         bool mActiveGrid;

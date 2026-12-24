@@ -402,16 +402,16 @@ namespace MWRender
         mMinSizeCostMultiplier = Settings::Manager::getFloat("object paging min size cost multiplier", "Terrain");
     }
 
-    void ObjectPaging::setOcclusionCuller(SceneUtil::OcclusionCuller* culler, unsigned int maxTriangles)
+    void ObjectPaging::setOcclusionCuller(SceneUtil::OcclusionCuller* culler, float occluderMinTriangleArea,
+        unsigned int occluderMaxMeshTriangles, unsigned int maxTriangles)
     {
         mOcclusionCuller = culler;
         mMaxTriangles = maxTriangles;
         if (culler && Settings::Manager::getBool("occlusion culling statics", "Camera"))
         {
             mOccluderMinRadius = std::clamp(Settings::Manager::getFloat("occlusion occluder min radius", "Camera"), 50.f, 50000.f);
-            mOccluderMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder mesh resolution", "Camera"), 4, 32);
-            mOccluderMaxMeshRes = std::clamp(Settings::Manager::getInt("occlusion occluder max mesh resolution", "Camera"), 4, 64);
-            mOccluderShrinkFactor = std::clamp(Settings::Manager::getFloat("occlusion occluder shrink factor", "Camera"), 0.1f, 2.f);
+            mOccluderMinTriangleArea = occluderMinTriangleArea;
+            mOccluderMaxMeshTriangles = occluderMaxMeshTriangles;
             mOccluderMaxDistance = std::clamp(Settings::Manager::getFloat("occlusion occluder max distance", "Camera"), 1000.f, 100000.f);
             mBuildOccluders = true;
         }
@@ -640,15 +640,7 @@ namespace MWRender
                     float scaledRadius = cnode->getBound().radius() * ref.mScale;
                     if (scaledRadius >= mOccluderMinRadius)
                     {
-                        // Scale grid resolution with object size so grid cell size stays ~constant.
-                        int adaptiveRes = mOccluderMeshRes;
-                        if (scaledRadius > mOccluderMinRadius)
-                        {
-                            float scale = scaledRadius / mOccluderMinRadius;
-                            adaptiveRes = std::clamp(
-                                static_cast<int>(mOccluderMeshRes * scale), mOccluderMeshRes, mOccluderMaxMeshRes);
-                        }
-                        auto occMesh = buildSimplifiedMesh(trans, adaptiveRes, mOccluderShrinkFactor);
+                        auto occMesh = buildOccluderMesh(trans, mOccluderMinTriangleArea, mOccluderMaxMeshTriangles);
                         if (!occMesh.indices.empty())
                         {
                             // Offset from chunk-relative to world-space

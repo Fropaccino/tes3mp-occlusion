@@ -40,6 +40,11 @@ namespace SceneUtil
         for (int i = 0; i < 16; ++i)
             mVPFloat[i] = static_cast<float>(vpDouble[i]);
 
+        // The graphics card doesn't draw anything closer than the near plane, so that can't hide
+        // anything either (camera pushed against a wall or floor). A little further, to be safe.
+        const double nearPlane = projectionMatrix(3, 2) / (projectionMatrix(2, 2) - 1.0);
+        mMOC->SetNearClipPlane(nearPlane > 0 ? static_cast<float>(nearPlane * 1.05) : 0.f);
+
         mNumOccluded = 0;
         mNumTested = 0;
         mNumBuildingOccluders = 0;
@@ -58,29 +63,12 @@ namespace SceneUtil
         if (numTris <= 0)
             return;
 
-        // Validate all vertex indices are in range to prevent out-of-bounds reads.
-        const unsigned int vertexCount = static_cast<unsigned int>(worldPositions.size());
-        for (const auto idx : indices)
-        {
-            if (idx >= vertexCount)
-                return;
-        }
-
-        // Pre-transform check: skip triangles with vertices that would produce
-        // extreme clip-space coordinates (w near zero after VP transform).
-        for (const auto& v : worldPositions)
-        {
-            float w = mVPFloat[3] * v.x() + mVPFloat[7] * v.y() + mVPFloat[11] * v.z() + mVPFloat[15];
-            if (!std::isfinite(w) || std::abs(w) < 1e-6f)
-                return;
-        }
-
         // Vec3f layout: stride=12 bytes, yOffset=4, zOffset=8
         // MOC treats (x,y,z) as (x,y,w_component) and transforms via the VP matrix
         MaskedOcclusionCulling::VertexLayout vtxLayout(12, 4, 8);
 
         mMOC->RenderTriangles(reinterpret_cast<const float*>(worldPositions.data()), indices.data(), numTris, mVPFloat,
-            MaskedOcclusionCulling::BACKFACE_NONE, // terrain can be seen from below at edges
+            MaskedOcclusionCulling::BACKFACE_CW, // like the game: a surface isn't drawn, and hides nothing, from behind
             MaskedOcclusionCulling::CLIP_PLANE_ALL, vtxLayout);
     }
 

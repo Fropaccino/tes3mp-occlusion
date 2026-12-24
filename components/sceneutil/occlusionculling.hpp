@@ -24,7 +24,8 @@ namespace SceneUtil
         /// Clears the depth buffer and stores the view-projection matrix.
         void beginFrame(const osg::Matrixd& viewMatrix, const osg::Matrixd& projectionMatrix);
 
-        /// Rasterize world-space triangles as occluders into the depth buffer.
+        /// Rasterize world-space triangles as occluders into the depth buffer. Only their front
+        /// (counter-clockwise) side hides things. All indices must be valid.
         void rasterizeOccluder(const std::vector<osg::Vec3f>& worldPositions, const std::vector<unsigned int>& indices);
 
         /// Rasterize a world-space AABB as an occluder (12 triangles for 6 faces).

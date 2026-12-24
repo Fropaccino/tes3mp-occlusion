@@ -45,6 +45,22 @@ All other options and their defaults are documented in
 - Object paging caches its occluder settings once instead of reading them
   per chunk on worker threads.
 
+## Things that vanished at some angles (after build 6)
+
+Up to build 6, people and objects could vanish while in plain view, for example
+on the narrow stairways of Narsis' waterfront. Three causes, all fixed:
+
+- Buildings hid things with a simplified copy of themselves, with vertices moved
+  by up to a couple of hundred units. It could close up a stairway or a gap.
+  Now their real triangles are used, without the smallest ones.
+- Walls also hid things from behind, where the game doesn't draw them (camera
+  pushed into a wall).
+- Surfaces closer to the camera than the near plane aren't drawn, but still hid
+  things.
+
+`occlusion occluder shrink factor`, `mesh resolution` and `max mesh resolution`
+are gone. `occlusion occluder min triangle size` and `max mesh triangles` are new.
+
 ## Physics threads (build 6)
 
 Builds up to build 5 used a Bullet library without multithreading, so

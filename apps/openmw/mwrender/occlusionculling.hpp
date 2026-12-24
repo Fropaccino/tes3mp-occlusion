@@ -21,18 +21,20 @@ namespace MWRender
     struct OccluderMesh
     {
         osg::BoundingBox aabb;
-        std::vector<osg::Vec3f> vertices; // world-space, shrunk toward centroid
+        std::vector<osg::Vec3f> vertices; // world-space
         std::vector<unsigned int> indices; // triangle indices from actual geometry
     };
 
-    /// Build a simplified occluder mesh from an OSG node's geometry.
-    /// Collects world-space triangles, applies vertex clustering on a coarse 3D grid,
-    /// and shrinks the result toward the centroid for conservative occlusion.
-    /// @param node        Source node to collect geometry from
-    /// @param gridRes     Grid resolution for vertex clustering (higher = more detail)
-    /// @param shrinkFactor How much to shrink toward centroid (0..1, 1 = no shrink)
-    /// @return Simplified mesh with AABB, or empty mesh if no geometry found
-    OccluderMesh buildSimplifiedMesh(osg::Node* node, int gridRes, float shrinkFactor);
+    /// Build an occluder mesh from an OSG node's geometry.
+    /// Keeps the real world-space triangles and only leaves some out, never moves or merges any: an
+    /// occluder that covers even slightly more than the object itself hides things that are in plain
+    /// view, such as people in a narrow stairway.
+    /// @param node            Source node to collect geometry from
+    /// @param minTriangleArea Triangles smaller than this are left out
+    /// @param maxTriangles    Keep only this many triangles, the largest ones
+    /// @return Occluder mesh (no triangles if there are none to use). The AABB covers all of the
+    ///         object's geometry, or is invalid if that can't be told.
+    OccluderMesh buildOccluderMesh(osg::Node* node, float minTriangleArea, unsigned int maxTriangles);
 
     /// Stored on paged chunk nodes (UserDataContainer) to provide sub-object
     /// occluder meshes for MOC rasterization during cull traversal.
@@ -152,7 +154,7 @@ namespace MWRender
     {
     public:
         CellOcclusionCallback(SceneUtil::OcclusionCuller* culler, float occluderMinRadius, float occluderMaxRadius,
-            float occluderShrinkFactor, int occluderMeshResolution, int occluderMaxMeshResolution,
+            float occluderMinTriangleArea, unsigned int occluderMaxMeshTriangles,
             float occluderInsideThreshold, float occluderMaxDistance, bool enableStaticOccluders,
             unsigned int maxTriangles);
 
@@ -182,9 +184,8 @@ namespace MWRender
         osg::ref_ptr<SceneUtil::OcclusionCuller> mCuller;
         float mOccluderMinRadius;
         float mOccluderMaxRadius;
-        float mOccluderShrinkFactor;
-        int mOccluderMeshResolution;
-        int mOccluderMaxMeshResolution;
+        float mOccluderMinTriangleArea;
+        unsigned int mOccluderMaxMeshTriangles;
         float mOccluderInsideThreshold;
         float mOccluderMaxDistanceSq;
         bool mEnableStaticOccluders;
