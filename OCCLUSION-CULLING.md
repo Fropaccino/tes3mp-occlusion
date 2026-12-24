@@ -4,7 +4,8 @@ This is a fresh TES3MP 0.8.1 tree (branch `occlusion-culling`) with the Masked
 Occlusion Culling work from `kartoffels-ci/openmw` (`wip-merged`, topic `msoc`)
 backported. The shadow changes from that branch are NOT included.
 
-Only the client renderer is touched. The server (`tes3mp-server`) is unaffected
+Only the client is touched: the renderer, and the physics library (see below).
+The server (`tes3mp-server`) is unaffected
 and does not need rebuilding; players without this build are unaffected too.
 
 ## Keep it separate from your existing build
@@ -43,6 +44,20 @@ All other options and their defaults are documented in
 - Door detection uses `typeid(ESM::Door)` (0.47 has no ESM4 doors).
 - Object paging caches its occluder settings once instead of reading them
   per chunk on worker threads.
+
+## Physics threads (build 6)
+
+Builds up to build 5 used a Bullet library without multithreading, so
+`async num threads = 2` under `[Physics]` was cut to 1 and the game had to wait
+for the physics thread on every ray cast. Build 6 uses the thread-safe library,
+like the official TES3MP 0.8.1.
+
+## Finding out what is slow (build 6)
+
+The client log (`tes3mp-client-*.log` in `My Games/OpenMW`) gets a `Speed:` line
+every 5 seconds while the game runs below 30 FPS, and otherwise once a minute.
+It lists the average time per frame in milliseconds for each part of the game,
+including the graphics card.
 
 ## Places to test
 

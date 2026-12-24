@@ -412,6 +412,9 @@ case $PLATFORM in
 		;;
 esac
 
+# Thread-safe Bullet: without it "async num threads" is limited to 1 and every ray cast waits for the physics thread
+BULLET_ARCHIVE="Bullet-2.89-msvc2019-win${BITS}-double-mt"
+
 if [ $BITS -eq 64 ] && [ $MSVC_REAL_VER -lt 16 ]; then
 	GENERATOR="${GENERATOR} Win64"
 fi
@@ -542,8 +545,8 @@ if [ -z $SKIP_DOWNLOAD ]; then
 
 	# Bullet
 	download "Bullet 2.89" \
-		"https://gitlab.com/OpenMW/openmw-deps/-/raw/main/windows/Bullet-2.89-msvc${MSVC_YEAR}-win${BITS}-double.7z" \
-		"Bullet-2.89-msvc${MSVC_YEAR}-win${BITS}-double.7z"
+		"https://gitlab.com/OpenMW/openmw-deps/-/raw/main/windows/${BULLET_ARCHIVE}.7z" \
+		"${BULLET_ARCHIVE}.7z"
 
 	# FFmpeg
 	download "FFmpeg 4.2.2" \
@@ -690,8 +693,8 @@ printf "Bullet 2.89... "
 		printf -- "Exists. (No version checking) "
 	elif [ -z $SKIP_EXTRACT ]; then
 		rm -rf Bullet
-		eval 7z x -y "${DEPS}/Bullet-2.89-msvc${MSVC_YEAR}-win${BITS}-double.7z" $STRIP
-		mv "Bullet-2.89-msvc${MSVC_YEAR}-win${BITS}-double" Bullet
+		eval 7z x -y "${DEPS}/${BULLET_ARCHIVE}.7z" $STRIP
+		mv "${BULLET_ARCHIVE}" Bullet
 	fi
 	add_cmake_opts -DBULLET_ROOT="$(real_pwd)/Bullet"
 	echo Done.

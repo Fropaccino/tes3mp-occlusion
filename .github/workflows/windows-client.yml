@@ -80,8 +80,10 @@ jobs:
           cd package
           7z a -tzip ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion > /dev/null
           cd ..
-          TAG="build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" TES3MP-0.8.1-occlusion-win64.zip --target "$GITHUB_SHA" --title "TES3MP 0.8.1 + occlusion culling (build ${GITHUB_RUN_NUMBER})" --notes "Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md."
+          # build-6 was published from a test build, so the numbers are one ahead of the workflow runs
+          BUILD=$((GITHUB_RUN_NUMBER + 1))
+          TAG="build-${BUILD}"
+          gh release create "$TAG" TES3MP-0.8.1-occlusion-win64.zip --target "$GITHUB_SHA" --title "TES3MP 0.8.1 + occlusion culling (build ${BUILD})" --notes "Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md."
         env:
           GH_TOKEN: ${{ github.token }}
 

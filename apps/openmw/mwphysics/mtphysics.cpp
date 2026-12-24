@@ -235,7 +235,9 @@ namespace MWPhysics
 
     const std::vector<MWWorld::Ptr>& PhysicsTaskScheduler::moveActors(float & timeAccum, std::vector<ActorFrameData>&& actorsData, osg::Timer_t frameStart, unsigned int frameNumber, osg::Stats& stats)
     {
+        const osg::Timer_t waitStart = mTimer->tick();
         waitForWorkers();
+        mWorkersWait = mTimer->tick() - waitStart;
 
         // This function run in the main thread.
         // While the mSimulationMutex is held, background physics threads can't run.
@@ -328,27 +330,41 @@ namespace MWPhysics
         return mMovedActors;
     }
 
+    void PhysicsTaskScheduler::countQuery(osg::Timer_t start) const
+    {
+        mQueryCount.fetch_add(1, std::memory_order_relaxed);
+        mQueryWait.fetch_add(mTimer->tick() - start, std::memory_order_relaxed);
+    }
+
     void PhysicsTaskScheduler::rayTest(const btVector3& rayFromWorld, const btVector3& rayToWorld, btCollisionWorld::RayResultCallback& resultCallback) const
     {
+        const osg::Timer_t start = mTimer->tick();
         MaybeSharedLock lock(mCollisionWorldMutex, mThreadSafeBullet);
+        countQuery(start);
         mCollisionWorld->rayTest(rayFromWorld, rayToWorld, resultCallback);
     }
 
     void PhysicsTaskScheduler::convexSweepTest(const btConvexShape* castShape, const btTransform& from, const btTransform& to, btCollisionWorld::ConvexResultCallback& resultCallback) const
     {
+        const osg::Timer_t start = mTimer->tick();
         MaybeSharedLock lock(mCollisionWorldMutex, mThreadSafeBullet);
+        countQuery(start);
         mCollisionWorld->convexSweepTest(castShape, from, to, resultCallback);
     }
 
     void PhysicsTaskScheduler::contactTest(btCollisionObject* colObj, btCollisionWorld::ContactResultCallback& resultCallback)
     {
+        const osg::Timer_t start = mTimer->tick();
         std::shared_lock lock(mCollisionWorldMutex);
+        countQuery(start);
         ContactTestWrapper::contactTest(mCollisionWorld, colObj, resultCallback);
     }
 
     std::optional<btVector3> PhysicsTaskScheduler::getHitPoint(const btTransform& from, btCollisionObject* target)
     {
+        const osg::Timer_t start = mTimer->tick();
         MaybeSharedLock lock(mCollisionWorldMutex, mThreadSafeBullet);
+        countQuery(start);
         // target the collision object's world origin, this should be the center of the collision object
         btTransform rayTo;
         rayTo.setIdentity();
@@ -578,8 +594,15 @@ namespace MWPhysics
 
     void PhysicsTaskScheduler::updateStats(osg::Timer_t frameStart, unsigned int frameNumber, osg::Stats& stats)
     {
+        const int queryCount = mQueryCount.exchange(0, std::memory_order_relaxed);
+        const osg::Timer_t queryWait = mQueryWait.exchange(0, std::memory_order_relaxed);
         if (!stats.collectStats("engine"))
             return;
+        stats.setAttribute(frameNumber, "physics_queries", queryCount);
+        stats.setAttribute(frameNumber, "physics_query_wait", mTimer->delta_s(0, queryWait));
+        stats.setAttribute(frameNumber, "physics_workers_wait", mTimer->delta_s(0, mWorkersWait));
+        stats.setAttribute(frameNumber, "physics_actors", mActorsFrameData.size());
+        stats.setAttribute(frameNumber, "physics_steps", mPrevStepCount);
         if (mFrameNumber == frameNumber - 1)
         {
             stats.setAttribute(mFrameNumber, "physicsworker_time_begin", mTimer->delta_s(mFrameStart, mTimeBegin));
