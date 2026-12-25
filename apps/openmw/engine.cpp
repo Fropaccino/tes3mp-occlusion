@@ -1253,6 +1253,14 @@ void OMW::Engine::go()
             {
                 Log(Debug::Error) << "Error in name tags: " << e.what();
             }
+            try
+            {
+                mwmp::Main::get().getGUIController()->updatePartyBars(dt);
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Error) << "Error in party bars: " << e.what();
+            }
             /*
                 End of tes3mp addition
             */

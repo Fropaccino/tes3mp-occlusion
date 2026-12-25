@@ -27,6 +27,7 @@ namespace mwmp
     class GUIDialogList;
     class GUIChat;
     class NameTags;
+    class PartyBars;
     class GUIController
     {
     public:
@@ -65,6 +66,7 @@ namespace mwmp
 
         /// Names and titles above the other players' heads; call it when the camera has been updated for this frame
         void updateNameTags(const osg::Camera& camera, float dt);
+        void updatePartyBars(float dt);
 
         void processCustomMessageBoxInput(int pressedButton);
 
@@ -81,6 +83,7 @@ namespace mwmp
     private:
         GUIChat *mChat;
         std::unique_ptr<NameTags> mNameTags;
+        std::unique_ptr<PartyBars> mPartyBars;
         int keySay;
         int keyChatMode;
 

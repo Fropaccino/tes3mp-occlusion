@@ -31,7 +31,7 @@ namespace mwmp
     /// Draws the name of every other player, and the title they wear, above their head.
     ///
     /// Titles come from the server as miscellaneous item records with the id "mt_tag_<player name>" and the title as
-    /// the record's name, so clients that don't know about them are unaffected.
+    /// the record's name and its color as the value (0xRRGGBB, 0 for the default), so clients that don't know about them are unaffected.
     class NameTags
     {
     public:
@@ -47,6 +47,7 @@ namespace mwmp
         {
             std::array<MyGUI::TextBox*, 5> mBoxes{}; // four for the outline, then the text itself
             std::string mText;
+            int mColour = 0;             // 0xRRGGBB, 0 for the default
         };
 
         struct Tag
@@ -63,6 +64,7 @@ namespace mwmp
         void updateTag(Tag& tag, DedicatedPlayer& player, const osg::Camera& camera, float dt);
         void create(Line& line, bool isTitle);
         void setText(Line& line, const std::string& text);
+        void setTitleColour(Line& line, int colour);
         void setVisible(Line& line, bool visible);
         void destroy(Line& line);
         void hide(Tag& tag);

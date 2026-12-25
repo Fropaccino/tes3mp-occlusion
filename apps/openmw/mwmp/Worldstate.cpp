@@ -39,6 +39,14 @@ Networking *Worldstate::getNetworking()
 
 void Worldstate::addRecords()
 {
+    // The party's health, magicka and fatigue (see GUI/PartyBars) change all the time, so keep them out of the log
+    if (recordsType == mwmp::RECORD_TYPE::MISCELLANEOUS && miscellaneousRecords.size() == 1
+        && miscellaneousRecords.front().data.mId == "mt_party")
+    {
+        RecordHelper::overrideRecord(miscellaneousRecords.front());
+        return;
+    }
+
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Received ID_RECORD_DYNAMIC with %i records of type %i",
         recordsCount, recordsType);
 

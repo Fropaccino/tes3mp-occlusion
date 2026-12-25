@@ -45,6 +45,17 @@ All other options and their defaults are documented in
 - Object paging caches its occluder settings once instead of reading them
   per chunk on worker threads.
 
+## Party bars (build 9)
+
+The health, magicka and fatigue of the other members of your party are shown in
+the top right corner, wherever they are, if the server sends them. Turning off
+the HUD (F11) hides them. To turn them off for good, add this to `settings.cfg`:
+
+    [Party Bars]
+    enabled = false
+
+The server can also give each title above a head its own color.
+
 ## Names above heads (build 8)
 
 Other players have their name above their head, with the title they wear under

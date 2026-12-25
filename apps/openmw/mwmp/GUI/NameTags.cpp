@@ -40,6 +40,7 @@ namespace
     const float sSpeakingHeight = 170.f;    // just above the voice chat icon
     const int sMinFontHeight = 13;
     const int sMaxFontHeight = 22;
+    const MyGUI::Colour sTitleColour(0.95f, 0.76f, 0.38f);
 }
 
 mwmp::NameTags::NameTags()
@@ -70,7 +71,7 @@ void mwmp::NameTags::create(Line& line, bool isTitle)
         box->setTextColour(MyGUI::Colour::Black);
         box->setVisible(false);
     }
-    line.mBoxes.back()->setTextColour(isTitle ? MyGUI::Colour(0.95f, 0.76f, 0.38f) : MyGUI::Colour(1.f, 0.97f, 0.88f));
+    line.mBoxes.back()->setTextColour(isTitle ? sTitleColour : MyGUI::Colour(1.f, 0.97f, 0.88f));
 }
 
 void mwmp::NameTags::setText(Line& line, const std::string& text)
@@ -80,6 +81,15 @@ void mwmp::NameTags::setText(Line& line, const std::string& text)
     line.mText = text;
     for (MyGUI::TextBox* box : line.mBoxes)
         box->setCaption(MyGUI::TextIterator::toTagsString(text));
+}
+
+void mwmp::NameTags::setTitleColour(Line& line, int colour)
+{
+    if (line.mColour == colour)
+        return;
+    line.mColour = colour;
+    line.mBoxes.back()->setTextColour(colour <= 0 || colour > 0xffffff ? sTitleColour
+        : MyGUI::Colour(((colour >> 16) & 0xff) / 255.f, ((colour >> 8) & 0xff) / 255.f, (colour & 0xff) / 255.f));
 }
 
 void mwmp::NameTags::setVisible(Line& line, bool visible)
@@ -183,6 +193,7 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
         }
         setText(tag.mName, player.npc.mName);
         setText(tag.mTitle, titleText);
+        setTitleColour(tag.mTitle, title ? title->mData.mValue : 0);
     }
 
     // Fade with distance over the last fifth of the range
