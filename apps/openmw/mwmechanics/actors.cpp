@@ -1095,7 +1095,22 @@ namespace MWMechanics
         }
 
         // dynamic stats
-        for (int i = 0; i < 3; ++i)
+        /*
+            Start of tes3mp change (major)
+
+            The dynamic stats of DedicatedPlayers are received from their own clients every time they change and already
+            include their fortify and drain effects, so don't modify them here
+
+            Not all of the effects of other players are known on this client (abilities added by the server aren't), and
+            each unknown Fortify Fatigue would get subtracted from their current fatigue again, which made players fall
+            down unconscious on everyone else's screen once their fatigue got close to 0
+        */
+        bool hasReceivedDynamicStats = mwmp::PlayerList::isDedicatedPlayer(ptr);
+
+        for (int i = 0; i < 3 && !hasReceivedDynamicStats; ++i)
+        /*
+            End of tes3mp change (major)
+        */
         {
             DynamicStat<float> stat = creatureStats.getDynamic(i);
             float fortify = effects.get(ESM::MagicEffect::FortifyHealth + i).getMagnitude();
