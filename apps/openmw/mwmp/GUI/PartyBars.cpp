@@ -28,7 +28,8 @@ namespace
     const float sBarSpeed = 8.f;
     const int sBarRange = 1000;
 
-    const int sWidth = 140;
+    const int sWidth = 320;         // room for long names, which end above the right end of the bars
+    const int sBarWidth = 140;
     const int sMargin = 12;         // from the edges of the screen
     const int sNameHeight = 18;
     const int sRowGap = 8;
@@ -70,7 +71,7 @@ void mwmp::PartyBars::createRow()
     for (int i = 0; i < sStatCount; ++i)
     {
         MyGUI::ProgressBar* bar = row.mRoot->createWidget<MyGUI::ProgressBar>(sBarSkins[i],
-            MyGUI::IntCoord(0, top, sWidth, sBarHeights[i]), MyGUI::Align::Default);
+            MyGUI::IntCoord(sWidth - sBarWidth, top, sBarWidth, sBarHeights[i]), MyGUI::Align::Default);
         bar->setNeedMouseFocus(false);
         bar->setProgressRange(sBarRange);
         row.mBars[i] = bar;
