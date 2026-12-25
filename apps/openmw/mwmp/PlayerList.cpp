@@ -16,6 +16,7 @@
 #include "DedicatedPlayer.hpp"
 #include "CellController.hpp"
 #include "GUIController.hpp"
+#include "MechanicsHelper.hpp"
 
 
 using namespace mwmp;
@@ -167,5 +168,38 @@ void PlayerList::clearHitAttemptActorId(int actorId)
 
         if (playerCreatureStats.getHitAttemptActorId() == actorId)
             playerCreatureStats.setHitAttemptActorId(-1);
+    }
+}
+
+/*
+    Check whether any DedicatedPlayer has this actor as their mHitAttemptActorId
+*/
+bool PlayerList::hasHitAttemptActorId(int actorId)
+{
+    for (auto &playerEntry : playerList)
+    {
+        if (playerEntry.second == nullptr || playerEntry.second->getPtr().mRef == nullptr)
+            continue;
+
+        MWWorld::Ptr playerPtr = playerEntry.second->getPtr();
+
+        if (playerPtr.getClass().getCreatureStats(playerPtr).getHitAttemptActorId() == actorId)
+            return true;
+    }
+
+    return false;
+}
+
+/*
+    Go through all DedicatedPlayers and forget the opponents that they are no longer fighting
+*/
+void PlayerList::expireHitAttempts()
+{
+    for (auto &playerEntry : playerList)
+    {
+        if (playerEntry.second == nullptr || playerEntry.second->getPtr().mRef == nullptr)
+            continue;
+
+        MechanicsHelper::expireHitAttempt(playerEntry.second->getPtr());
     }
 }

@@ -43,6 +43,12 @@ namespace MechanicsHelper
 
     bool getSpellSuccess(std::string spellId, const MWWorld::Ptr& caster);
 
+    // Remember who an actor is fighting, replacing a player's previous opponent if it is gone or is another player
+    void recordHitAttempt(const MWWorld::Ptr& actor, const MWWorld::Ptr& opponent);
+    // Make a player forget their opponent if it is gone or, when this client can't tell whether they are still
+    // fighting, if there have been no more hits between them for a while
+    void expireHitAttempt(const MWWorld::Ptr& player);
+
     void processAttack(mwmp::Attack attack, const MWWorld::Ptr& attacker);
     void processCast(mwmp::Cast cast, const MWWorld::Ptr& caster);
 

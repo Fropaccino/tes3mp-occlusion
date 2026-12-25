@@ -759,7 +759,29 @@ namespace MWMechanics
 
         // If set in the settings file, player followers and escorters will become aggressive toward enemies in combat with them or the player
         static const bool followersAttackOnSight = Settings::Manager::getBool("followers attack on sight", "Game");
-        if (!aggressive && isPlayerFollowerOrEscorter && followersAttackOnSight)
+        /*
+            Start of tes3mp change (minor)
+
+            Do the same for the followers and escorters of DedicatedPlayers
+        */
+        bool sidesWithAnyPlayer = isPlayerFollowerOrEscorter;
+
+        if (!sidesWithAnyPlayer && followersAttackOnSight)
+        {
+            for (const MWWorld::Ptr &ally : allies1)
+            {
+                if (mwmp::PlayerList::isDedicatedPlayer(ally))
+                {
+                    sidesWithAnyPlayer = true;
+                    break;
+                }
+            }
+        }
+
+        if (!aggressive && sidesWithAnyPlayer && followersAttackOnSight)
+        /*
+            End of tes3mp change (minor)
+        */
         {
             if (actor2.getClass().getCreatureStats(actor2).getAiSequence().isInCombat(actor1))
                 aggressive = true;
@@ -2078,14 +2100,17 @@ namespace MWMechanics
             std::map<const MWWorld::Ptr, const std::set<MWWorld::Ptr> > cachedAllies; // will be filled as engageCombat iterates
 
             bool aiActive = MWBase::Environment::get().getMechanicsManager()->isAIActive();
-            int attackedByPlayerId = player.getClass().getCreatureStats(player).getHitAttemptActorId();
-            if (attackedByPlayerId != -1)
-            {
-                const MWWorld::Ptr playerHitAttemptActor = world->searchPtrViaActorId(attackedByPlayerId);
+            /*
+                Start of tes3mp change (major)
 
-                if (!playerHitAttemptActor.isInCell())
-                    player.getClass().getCreatureStats(player).setHitAttemptActorId(-1);
-            }
+                Forget opponents that are gone for DedicatedPlayers as well, not just for the LocalPlayer,
+                because followers and summons only help against the opponent that is remembered here
+            */
+            MechanicsHelper::expireHitAttempt(player);
+            mwmp::PlayerList::expireHitAttempts();
+            /*
+                End of tes3mp change (major)
+            */
             bool godmode = MWBase::Environment::get().getWorld()->getGodModeState();
 
              // AI and magic effects update
@@ -2143,11 +2168,23 @@ namespace MWMechanics
                     || !iter->first.getClass().getCreatureStats(iter->first).getAiSequence().isInCombat()
                     || !inProcessingRange))
                 {
-                    iter->first.getClass().getCreatureStats(iter->first).setHitAttemptActorId(-1);
-                    if (player.getClass().getCreatureStats(player).getHitAttemptActorId() == iter->first.getClass().getCreatureStats(iter->first).getActorId())
-                        player.getClass().getCreatureStats(player).setHitAttemptActorId(-1);
+                    CreatureStats& opponentStats = iter->first.getClass().getCreatureStats(iter->first);
+                    const int opponentActorId = opponentStats.getActorId();
+                    opponentStats.setHitAttemptActorId(-1);
 
-                    mwmp::PlayerList::clearHitAttemptActorId(iter->first.getClass().getCreatureStats(iter->first).getActorId());
+                    // DedicatedActors never have combat packages here, even when they are fighting on their authority's
+                    // client, so that alone is no reason to make players forget them; expireHitAttempt() does it instead
+                    const bool isPlayerOpponent = player.getClass().getCreatureStats(player).getHitAttemptActorId() == opponentActorId
+                        || mwmp::PlayerList::hasHitAttemptActorId(opponentActorId);
+
+                    if (isPlayerOpponent && (opponentStats.isDead() || !inProcessingRange
+                        || !mwmp::Main::get().getCellController()->isDedicatedActor(iter->first)))
+                    {
+                        if (player.getClass().getCreatureStats(player).getHitAttemptActorId() == opponentActorId)
+                            player.getClass().getCreatureStats(player).setHitAttemptActorId(-1);
+
+                        mwmp::PlayerList::clearHitAttemptActorId(opponentActorId);
+                    }
                 }
                 /*
                     End of tes3mp change (major)

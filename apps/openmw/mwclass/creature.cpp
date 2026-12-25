@@ -455,23 +455,24 @@ namespace MWClass
 
                 Additionally, if the two players are on each other's team, don't track
                 their hits
+
+                MechanicsHelper::recordHitAttempt() also lets a player's opponent be replaced when
+                it is no longer useful, so the player's followers and summons don't stay idle
             */
 
             // First handle the attacked actor
-            if ((stats.getHitAttemptActorId() == -1)
-                && (statsAttacker.getAiSequence().isInCombat(ptr)
+            if ((statsAttacker.getAiSequence().isInCombat(ptr)
                     || attacker == MWMechanics::getPlayer()
                     || mwmp::PlayerList::isDedicatedPlayer(attacker))
                 && !MechanicsHelper::isTeamMember(attacker, ptr))
-                stats.setHitAttemptActorId(statsAttacker.getActorId());
+                MechanicsHelper::recordHitAttempt(ptr, attacker);
 
             // Next handle the attacking actor
-            if ((statsAttacker.getHitAttemptActorId() == -1)
-                && (statsAttacker.getAiSequence().isInCombat(ptr)
+            if ((statsAttacker.getAiSequence().isInCombat(ptr)
                     || attacker == MWMechanics::getPlayer()
                     || mwmp::PlayerList::isDedicatedPlayer(attacker))
                 && !MechanicsHelper::isTeamMember(ptr, attacker))
-                statsAttacker.setHitAttemptActorId(stats.getActorId());
+                MechanicsHelper::recordHitAttempt(attacker, ptr);
 
             /*
                 End of tes3mp change (minor)

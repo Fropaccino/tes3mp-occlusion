@@ -1,3 +1,6 @@
+#include <chrono>
+#include <map>
+
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 
@@ -7,6 +10,7 @@
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/world.hpp"
 
+#include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/combat.hpp"
 #include "../mwmechanics/levelledlist.hpp"
@@ -341,6 +345,68 @@ bool MechanicsHelper::isTeamMember(const MWWorld::Ptr& playerChecked, const MWWo
     }
 
     return isTeamMember;
+}
+
+namespace
+{
+    // How long a player remembers an opponent whose combat state isn't known on this client
+    const std::chrono::seconds hitAttemptTimeout(30);
+
+    // The last time there was a hit between a player, identified by their actorId, and their current opponent
+    std::map<int, std::chrono::steady_clock::time_point> playerHitAttemptTimes;
+
+    bool isAnyPlayer(const MWWorld::Ptr& ptr)
+    {
+        return ptr == MWMechanics::getPlayer() || mwmp::PlayerList::isDedicatedPlayer(ptr);
+    }
+}
+
+void MechanicsHelper::recordHitAttempt(const MWWorld::Ptr& actor, const MWWorld::Ptr& opponent)
+{
+    MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+    const int opponentActorId = opponent.getClass().getCreatureStats(opponent).getActorId();
+    const int previousActorId = stats.getHitAttemptActorId();
+
+    if (previousActorId == -1)
+        stats.setHitAttemptActorId(opponentActorId);
+
+    if (!isAnyPlayer(actor))
+        return;
+
+    // Followers and summons only help a player against the opponent stored here, so a stray hit between
+    // two players shouldn't prevent them from helping against everyone else
+    if (previousActorId != -1 && previousActorId != opponentActorId && !isAnyPlayer(opponent))
+    {
+        const MWWorld::Ptr previousPtr = MWBase::Environment::get().getWorld()->searchPtrViaActorId(previousActorId);
+
+        if (previousPtr.isEmpty() || isAnyPlayer(previousPtr))
+            stats.setHitAttemptActorId(opponentActorId);
+    }
+
+    if (stats.getHitAttemptActorId() == opponentActorId)
+        playerHitAttemptTimes[stats.getActorId()] = std::chrono::steady_clock::now();
+}
+
+void MechanicsHelper::expireHitAttempt(const MWWorld::Ptr& player)
+{
+    MWMechanics::CreatureStats& stats = player.getClass().getCreatureStats(player);
+
+    if (stats.getHitAttemptActorId() == -1)
+        return;
+
+    const MWWorld::Ptr opponent = MWBase::Environment::get().getWorld()->searchPtrViaActorId(stats.getHitAttemptActorId());
+    bool shouldForget = opponent.isEmpty() || !opponent.isInCell() || opponent.getRefData().getCount() == 0
+        || !opponent.getRefData().isEnabled() || opponent.getClass().getCreatureStats(opponent).isDead();
+
+    if (!shouldForget && (isAnyPlayer(opponent) || mwmp::Main::get().getCellController()->isDedicatedActor(opponent)))
+    {
+        const auto lastHit = playerHitAttemptTimes.find(stats.getActorId());
+        shouldForget = lastHit == playerHitAttemptTimes.end()
+            || std::chrono::steady_clock::now() - lastHit->second > hitAttemptTimeout;
+    }
+
+    if (shouldForget)
+        stats.setHitAttemptActorId(-1);
 }
 
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)

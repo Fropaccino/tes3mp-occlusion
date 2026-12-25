@@ -45,6 +45,8 @@ namespace mwmp
         static void enableMarkers(const ESM::Cell& cell);
 
         static void clearHitAttemptActorId(int actorId);
+        static bool hasHitAttemptActorId(int actorId);
+        static void expireHitAttempts();
 
     private:
 
