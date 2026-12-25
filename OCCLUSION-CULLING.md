@@ -45,10 +45,10 @@ All other options and their defaults are documented in
 - Object paging caches its occluder settings once instead of reading them
   per chunk on worker threads.
 
-## Things that vanished at some angles (after build 6)
+## Things that vanished at some angles (fixed in build 7)
 
 Up to build 6, people and objects could vanish while in plain view, for example
-on the narrow stairways of Narsis' waterfront. Three causes, all fixed:
+on the narrow stairways of Narsis' waterfront. Three causes, all fixed in build 7:
 
 - Buildings hid things with a simplified copy of themselves, with vertices moved
   by up to a couple of hundred units. It could close up a stairway or a gap.

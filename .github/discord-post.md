@@ -4,10 +4,12 @@
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. It's optional but recommended. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
+**New in build 7:** NPCs and objects no longer disappear at certain camera angles, for example on the stairways in Narsis.
+
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
 
-**Installed the game with the launcher?** Click **Install game**, then **Update**. You don't need the steps below.
+**Installed the game with the launcher?** If you already have this build, press **Play** and the launcher updates it. If not, click **Install game**, then **Update**. You don't need the steps below.
 
 **Install by hand**
 1. Close the game and the launcher.
