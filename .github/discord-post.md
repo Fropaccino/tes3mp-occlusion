@@ -4,7 +4,7 @@
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. It's optional but recommended. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 7:** NPCs and objects no longer disappear at certain camera angles, for example on the stairways in Narsis.
+**New in build 8:** you see other players' names above their heads, with their title under it if they wear one. Names don't show through walls or on invisible players, and turning off the HUD (F11) hides them.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
