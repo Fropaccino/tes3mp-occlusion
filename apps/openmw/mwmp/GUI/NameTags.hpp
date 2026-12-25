@@ -1,6 +1,7 @@
 #ifndef OPENMW_MWMP_NAMETAGS_HPP
 #define OPENMW_MWMP_NAMETAGS_HPP
 
+#include <array>
 #include <map>
 #include <string>
 
@@ -41,12 +42,17 @@ namespace mwmp
         void update(const osg::Camera& camera, float dt);
 
     private:
+        /// A line of text with a dark outline, to stay readable in front of anything
+        struct Line
+        {
+            std::array<MyGUI::TextBox*, 5> mBoxes{}; // four for the outline, then the text itself
+            std::string mText;
+        };
+
         struct Tag
         {
-            MyGUI::TextBox* mName = nullptr;
-            MyGUI::TextBox* mTitle = nullptr;
-            std::string mNameText;
-            std::string mTitleText;
+            Line mName;
+            Line mTitle;
             float mHeight = 0.f;         // of the tag above the actor's position, smoothed
             float mAlpha = 0.f;
             float mTimeToCheck = 0.f;    // until the next check of the line of sight and the title
@@ -55,9 +61,11 @@ namespace mwmp
         };
 
         void updateTag(Tag& tag, DedicatedPlayer& player, const osg::Camera& camera, float dt);
+        void create(Line& line, bool isTitle);
+        void setText(Line& line, const std::string& text);
+        void setVisible(Line& line, bool visible);
+        void destroy(Line& line);
         void hide(Tag& tag);
-        void destroy(Tag& tag);
-        MyGUI::TextBox* createText(bool isTitle);
 
         std::map<RakNet::RakNetGUID, Tag> mTags;
         const bool mEnabled;

@@ -45,6 +45,17 @@ All other options and their defaults are documented in
 - Object paging caches its occluder settings once instead of reading them
   per chunk on worker threads.
 
+## Names above heads (build 8)
+
+Other players have their name above their head, with the title they wear under
+it if the server sends one. Names are hidden behind walls, too far away, and for
+invisible players, and turning off the HUD (F11) turns them off too. To turn them
+off for good or change the distance, add this to `settings.cfg`:
+
+    [Name Tags]
+    enabled = false
+    max distance = 4000
+
 ## Things that vanished at some angles (fixed in build 7)
 
 Up to build 6, people and objects could vanish while in plain view, for example

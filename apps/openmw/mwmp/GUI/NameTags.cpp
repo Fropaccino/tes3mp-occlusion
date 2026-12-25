@@ -36,10 +36,10 @@ namespace
 
     const float sCheckInterval = 0.15f;
     const float sFadeSpeed = 6.f;           // full fades per second
-    const float sGapAboveHead = 24.f;       // from the head bone, in game units
+    const float sGapAboveHead = 14.f;       // from the head bone, in game units
     const float sSpeakingHeight = 170.f;    // just above the voice chat icon
-    const int sMinFontHeight = 12;
-    const int sMaxFontHeight = 20;
+    const int sMinFontHeight = 13;
+    const int sMaxFontHeight = 22;
 }
 
 mwmp::NameTags::NameTags()
@@ -51,39 +51,60 @@ mwmp::NameTags::NameTags()
 mwmp::NameTags::~NameTags()
 {
     for (auto& entry : mTags)
-        destroy(entry.second);
+    {
+        destroy(entry.second.mName);
+        destroy(entry.second.mTitle);
+    }
 }
 
-MyGUI::TextBox* mwmp::NameTags::createText(bool isTitle)
+void mwmp::NameTags::create(Line& line, bool isTitle)
 {
     // Below everything else, including the loading screen
     const std::string layer = MyGUI::LayerManager::getInstance().isExist("NameTags") ? "NameTags" : "Scene";
-    MyGUI::TextBox* text = MyGUI::Gui::getInstance().createWidget<MyGUI::TextBox>("SandText",
-        MyGUI::IntCoord(0, 0, 16, 16), MyGUI::Align::Default, layer);
-    text->setNeedMouseFocus(false);
-    text->setTextAlign(MyGUI::Align::Center);
-    text->setTextColour(isTitle ? MyGUI::Colour(0.79f, 0.65f, 0.38f) : MyGUI::Colour(0.96f, 0.91f, 0.78f));
-    text->setTextShadow(true);
-    text->setTextShadowColour(MyGUI::Colour::Black);
-    text->setVisible(false);
-    return text;
+    for (MyGUI::TextBox*& box : line.mBoxes)
+    {
+        box = MyGUI::Gui::getInstance().createWidget<MyGUI::TextBox>("SandText",
+            MyGUI::IntCoord(0, 0, 16, 16), MyGUI::Align::Default, layer);
+        box->setNeedMouseFocus(false);
+        box->setTextAlign(MyGUI::Align::Center);
+        box->setTextColour(MyGUI::Colour::Black);
+        box->setVisible(false);
+    }
+    line.mBoxes.back()->setTextColour(isTitle ? MyGUI::Colour(0.95f, 0.76f, 0.38f) : MyGUI::Colour(1.f, 0.97f, 0.88f));
 }
 
-void mwmp::NameTags::destroy(Tag& tag)
+void mwmp::NameTags::setText(Line& line, const std::string& text)
 {
-    if (tag.mName)
-        MyGUI::Gui::getInstance().destroyWidget(tag.mName);
-    if (tag.mTitle)
-        MyGUI::Gui::getInstance().destroyWidget(tag.mTitle);
-    tag.mName = tag.mTitle = nullptr;
+    if (line.mText == text)
+        return;
+    line.mText = text;
+    for (MyGUI::TextBox* box : line.mBoxes)
+        box->setCaption(MyGUI::TextIterator::toTagsString(text));
+}
+
+void mwmp::NameTags::setVisible(Line& line, bool visible)
+{
+    for (MyGUI::TextBox* box : line.mBoxes)
+    {
+        if (box && box->getVisible() != visible)
+            box->setVisible(visible);
+    }
+}
+
+void mwmp::NameTags::destroy(Line& line)
+{
+    for (MyGUI::TextBox*& box : line.mBoxes)
+    {
+        if (box)
+            MyGUI::Gui::getInstance().destroyWidget(box);
+        box = nullptr;
+    }
 }
 
 void mwmp::NameTags::hide(Tag& tag)
 {
-    if (tag.mName)
-        tag.mName->setVisible(false);
-    if (tag.mTitle)
-        tag.mTitle->setVisible(false);
+    setVisible(tag.mName, false);
+    setVisible(tag.mTitle, false);
 }
 
 void mwmp::NameTags::update(const osg::Camera& camera, float dt)
@@ -112,7 +133,8 @@ void mwmp::NameTags::update(const osg::Camera& camera, float dt)
             ++it;
         else
         {
-            destroy(it->second);
+            destroy(it->second.mName);
+            destroy(it->second.mTitle);
             it = mTags.erase(it);
         }
     }
@@ -141,35 +163,30 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
     const osg::Matrixd& view = camera.getViewMatrix();
     const float distance = static_cast<float>((osg::Vec3d(position) * view).length());
 
+    // Not where fog hides the player
+    const float range = std::min(mMaxDistance, 0.7f * Settings::Manager::getFloat("viewing distance", "Camera"));
+
     tag.mTimeToCheck -= dt;
     if (tag.mTimeToCheck <= 0.f)
     {
         tag.mTimeToCheck = sCheckInterval;
-        tag.mInSight = distance < mMaxDistance && world->getLOS(world->getPlayerPtr(), ptr);
+        tag.mInSight = distance < range && world->getLOS(world->getPlayerPtr(), ptr);
 
         const ESM::Miscellaneous* title = world->getStore().get<ESM::Miscellaneous>().search(
             sTitleRecordPrefix + Misc::StringUtils::lowerCase(player.npc.mName));
         const std::string titleText = title ? title->mName : std::string();
 
-        if (!tag.mName)
+        if (!tag.mName.mBoxes.back())
         {
-            tag.mName = createText(false);
-            tag.mTitle = createText(true);
+            create(tag.mName, false);
+            create(tag.mTitle, true);
         }
-        if (tag.mNameText != player.npc.mName)
-        {
-            tag.mNameText = player.npc.mName;
-            tag.mName->setCaption(MyGUI::TextIterator::toTagsString(tag.mNameText));
-        }
-        if (tag.mTitleText != titleText)
-        {
-            tag.mTitleText = titleText;
-            tag.mTitle->setCaption(MyGUI::TextIterator::toTagsString(tag.mTitleText));
-        }
+        setText(tag.mName, player.npc.mName);
+        setText(tag.mTitle, titleText);
     }
 
     // Fade with distance over the last fifth of the range
-    float target = tag.mInSight ? std::min(1.f, std::max(0.f, (mMaxDistance - distance) / (mMaxDistance * 0.2f))) : 0.f;
+    float target = tag.mInSight ? std::min(1.f, std::max(0.f, (range - distance) / (range * 0.2f))) : 0.f;
 
     // The name must not show where an invisible player is
     MWMechanics::CreatureStats& stats = ptr.getClass().getCreatureStats(ptr);
@@ -197,7 +214,7 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
     else
         tag.mHeight += (height - tag.mHeight) * std::min(1.f, 8.f * dt);
 
-    if (tag.mAlpha <= 0.01f || !tag.mName)
+    if (tag.mAlpha <= 0.01f || !tag.mName.mBoxes.back())
     {
         hide(tag);
         return;
@@ -220,19 +237,26 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
     const int fontHeight = sMinFontHeight + static_cast<int>(std::lround((sMaxFontHeight - sMinFontHeight) * closeness));
 
     // The title goes under the name
-    const auto place = [&] (MyGUI::TextBox* text, int textHeight)
+    const auto place = [&] (Line& line, int textHeight)
     {
-        if (text->getFontHeight() != textHeight)
-            text->setFontHeight(textHeight);
-        const MyGUI::IntSize size(text->getTextSize().width + 4, textHeight + 2);
+        static const int offsets[][2] = { {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {0, 0} };
+        for (MyGUI::TextBox* box : line.mBoxes)
+        {
+            if (box->getFontHeight() != textHeight)
+                box->setFontHeight(textHeight);
+        }
+        const MyGUI::IntSize size(line.mBoxes.back()->getTextSize().width + 4, textHeight + 2);
         bottom -= size.height;
-        text->setCoord(x - size.width / 2, bottom, size.width, size.height);
-        text->setAlpha(tag.mAlpha);
-        text->setVisible(true);
+        for (size_t i = 0; i < line.mBoxes.size(); ++i)
+        {
+            line.mBoxes[i]->setCoord(x - size.width / 2 + offsets[i][0], bottom + offsets[i][1], size.width, size.height);
+            line.mBoxes[i]->setAlpha(tag.mAlpha);
+        }
+        setVisible(line, true);
     };
 
-    if (tag.mTitleText.empty())
-        tag.mTitle->setVisible(false);
+    if (tag.mTitle.mText.empty())
+        setVisible(tag.mTitle, false);
     else
         place(tag.mTitle, std::max(sMinFontHeight, fontHeight - 3));
     place(tag.mName, fontHeight);
