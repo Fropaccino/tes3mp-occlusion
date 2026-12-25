@@ -1,6 +1,8 @@
 #ifndef OPENMW_GUICONTROLLER_HPP
 #define OPENMW_GUICONTROLLER_HPP
 
+#include <memory>
+
 #include <components/settings/settings.hpp>
 
 #include "apps/openmw/mwgui/mode.hpp"
@@ -8,6 +10,11 @@
 #include <components/openmw-mp/Base/BasePlayer.hpp>
 #include "GUI/PlayerMarkerCollection.hpp"
 #include "GUI/TextInputDialog.hpp"
+
+namespace osg
+{
+    class Camera;
+}
 
 namespace MWGui
 {
@@ -19,6 +26,7 @@ namespace mwmp
 {
     class GUIDialogList;
     class GUIChat;
+    class NameTags;
     class GUIController
     {
     public:
@@ -55,6 +63,9 @@ namespace mwmp
 
         void update(float dt);
 
+        /// Names and titles above the other players' heads; call it when the camera has been updated for this frame
+        void updateNameTags(const osg::Camera& camera, float dt);
+
         void processCustomMessageBoxInput(int pressedButton);
 
         void WM_UpdateVisible(MWGui::GuiMode mode);
@@ -69,6 +80,7 @@ namespace mwmp
 
     private:
         GUIChat *mChat;
+        std::unique_ptr<NameTags> mNameTags;
         int keySay;
         int keyChatMode;
 

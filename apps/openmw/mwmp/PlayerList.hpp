@@ -11,6 +11,7 @@
 
 #include "DedicatedPlayer.hpp"
 
+#include <functional>
 #include <map>
 #include <RakNetTypes.h>
 
@@ -38,6 +39,8 @@ namespace mwmp
         static std::vector<RakNet::RakNetGUID> getPlayersInCell(const ESM::Cell& cell);
 
         static bool isDedicatedPlayer(const MWWorld::Ptr &ptr);
+
+        static void forEach(const std::function<void(const RakNet::RakNetGUID&, DedicatedPlayer&)>& function);
 
         static void enableMarkers(const ESM::Cell& cell);
 

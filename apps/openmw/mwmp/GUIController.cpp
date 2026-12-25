@@ -31,6 +31,7 @@
 #include "GUI/PlayerMarkerCollection.hpp"
 #include "GUI/GUIDialogList.hpp"
 #include "GUI/GUIChat.hpp"
+#include "GUI/NameTags.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
@@ -51,6 +52,7 @@ mwmp::GUIController::~GUIController()
 void mwmp::GUIController::cleanUp()
 {
     mPlayerMarkers.clear();
+    mNameTags.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -225,6 +227,15 @@ void mwmp::GUIController::update(float dt)
 {
     if (mChat != nullptr)
         mChat->update(dt);
+}
+
+void mwmp::GUIController::updateNameTags(const osg::Camera& camera, float dt)
+{
+    if (mChat == nullptr)
+        return;
+    if (!mNameTags)
+        mNameTags.reset(new NameTags);
+    mNameTags->update(camera, dt);
 }
 
 void mwmp::GUIController::processCustomMessageBoxInput(int pressedButton)

@@ -125,6 +125,9 @@ namespace MWBase
 
             virtual bool isGuiMode() const = 0;
 
+            /// Has the player left the HUD on?
+            virtual bool isHudEnabled() const = 0;
+
             virtual bool isConsoleMode() const = 0;
 
             virtual void toggleVisible (MWGui::GuiWindow wnd) = 0;

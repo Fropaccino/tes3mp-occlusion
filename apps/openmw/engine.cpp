@@ -1240,6 +1240,23 @@ void OMW::Engine::go()
 
             mEnvironment.getWorld()->updateWindowManager();
 
+            /*
+                Start of tes3mp addition
+
+                Place the players' name tags now that the camera and the actors have been updated for this frame
+            */
+            try
+            {
+                mwmp::Main::get().getGUIController()->updateNameTags(*mViewer->getCamera(), dt);
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Error) << "Error in name tags: " << e.what();
+            }
+            /*
+                End of tes3mp addition
+            */
+
             mViewer->renderingTraversals();
 
             bool guiActive = mEnvironment.getWindowManager()->isGuiMode();

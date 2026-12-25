@@ -127,6 +127,15 @@ bool PlayerList::isDedicatedPlayer(const MWWorld::Ptr &ptr)
     return (getPlayer(ptr) != nullptr);
 }
 
+void PlayerList::forEach(const std::function<void(const RakNet::RakNetGUID&, DedicatedPlayer&)>& function)
+{
+    for (auto &playerEntry : playerList)
+    {
+        if (playerEntry.second != nullptr)
+            function(playerEntry.first, *playerEntry.second);
+    }
+}
+
 void PlayerList::enableMarkers(const ESM::Cell& cell)
 {
     for (auto &playerEntry : playerList)

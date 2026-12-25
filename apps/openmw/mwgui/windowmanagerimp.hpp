@@ -165,6 +165,8 @@ namespace MWGui
 
     bool isGuiMode() const override;
 
+    bool isHudEnabled() const override { return mHudEnabled; }
+
     bool isConsoleMode() const override;
 
     void toggleVisible(GuiWindow wnd) override;
