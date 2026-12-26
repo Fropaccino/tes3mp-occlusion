@@ -1,15 +1,15 @@
-**Game build 13: TES3MP 0.8.1 + occlusion culling**
+**Game build 14: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 13:**
-- **B** (emote wheel) and **G** (ping) work for everyone. If you also use a newer OpenMW, they could be on F7 and F2.
-- Emotes keep playing while you look around.
-
-**From build 12:** new menus with icons and search (**H**).
-**From build 11:** party markers, pings (**G**), chat bubbles, enemy health bars and the emote wheel (**B**).
+**New in build 14:**
+- 18 emotes made for our server: sit, wave, dance and more (**B** or `/emote`).
+- A trade window, and Inspect to see a player's gear and stats.
+- Mouths move on voice chat, and players move smoothly on bad connections.
+- Party bars show active spells and potions.
+- Journal popups during conversations, our own loading pictures.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
