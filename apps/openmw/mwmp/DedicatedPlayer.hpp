@@ -12,6 +12,8 @@
 
 #include "../mwworld/manualref.hpp"
 
+#include "MovementSmoother.hpp"
+
 #include <map>
 #include <RakNetTypes.h>
 
@@ -31,6 +33,13 @@ namespace mwmp
         void update(float dt);
 
         void move(float dt);
+        /// Called for each position packet
+        void receivePosition();
+        /// Put the player back where their own game has them, after our physics have moved them
+        /// @return false if our physics decide where they are
+        bool applySmoothedPosition();
+        /// Whether the player may be shown in this cell: the one they are in, or the one that they are just walking out of or into
+        bool canBeShownInCell(const ESM::Cell& otherCell) const;
         void setBaseInfo();
         void setStatsDynamic();
         void setAnimFlags();
@@ -87,6 +96,10 @@ namespace mwmp
         bool isLevitationPurged;
 
         bool wasJumping;
+
+        MovementSmoother smoother;
+        ESM::Position smoothedPosition;
+        bool hasSmoothedPosition;
     };
 }
 #endif //OPENMW_DEDICATEDPLAYER_HPP

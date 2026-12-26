@@ -1,3 +1,5 @@
+#include <osg/Timer>
+
 #include <components/esm/esmwriter.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
@@ -41,6 +43,7 @@
 #include "CellController.hpp"
 #include "GUIController.hpp"
 #include "MechanicsHelper.hpp"
+#include "MovementSmoother.hpp"
 
 using namespace mwmp;
 
@@ -50,6 +53,8 @@ LocalPlayer::LocalPlayer()
 {
     deathTime = time(0);
     receivedCharacter = false;
+    lastSentPosition = ESM::Position{{0, 0, 0}, {0, 0, 0}};
+    positionTime = frameTime = 0;
 
     charGenState.currentStage = 0;
     charGenState.endStage = 1;
@@ -100,6 +105,9 @@ MWWorld::Ptr LocalPlayer::getPlayerPtr()
 
 void LocalPlayer::update()
 {
+    positionTime = frameTime;
+    frameTime = osg::Timer::instance()->time_m();
+
     static float updateTimer = 0;
     const float timeoutSec = 0.015;
 
@@ -376,6 +384,10 @@ void LocalPlayer::updatePosition(bool forceUpdate)
     bool posIsChanging = (direction.pos[0] != 0 || direction.pos[1] != 0 ||
         direction.rot[0] != 0 || direction.rot[1] != 0 || direction.rot[2] != 0);
 
+    // The player can also be moved by a jump on the spot, a fall, a push or a moving platform
+    if ((lastSentPosition.asVec3() - position.asVec3()).length2() > 0.25f)
+        posIsChanging = true;
+
     // Animations can change a player's position without actually creating directional movement,
     // so update positions accordingly
     if (!posIsChanging && isPlayingAnimation)
@@ -396,8 +408,7 @@ void LocalPlayer::updatePosition(bool forceUpdate)
         if (!isJumping && !world->isOnGround(ptrPlayer) && !world->isFlying(ptrPlayer))
             isJumping = true;
 
-        getNetworking()->getPlayerPacket(ID_PLAYER_POSITION)->setPlayer(this);
-        getNetworking()->getPlayerPacket(ID_PLAYER_POSITION)->Send();
+        sendPosition();
     }
     else if (isJumping && world->isOnGround(ptrPlayer))
     {
@@ -409,9 +420,22 @@ void LocalPlayer::updatePosition(bool forceUpdate)
     {
         sentJumpEnd = true;
         position = ptrPlayer.getRefData().getPosition();
-        getNetworking()->getPlayerPacket(ID_PLAYER_POSITION)->setPlayer(this);
-        getNetworking()->getPlayerPacket(ID_PLAYER_POSITION)->Send();
+        sendPosition();
     }
+}
+
+void LocalPlayer::sendPosition()
+{
+    lastSentPosition = position;
+
+    // Tell the others when the player was here, so that they can show an even movement (see MovementSmoother)
+    const float sidewaysLean = direction.rot[1];
+    direction.rot[1] = MovementSmoother::encodeTime(static_cast<uint32_t>(static_cast<uint64_t>(positionTime)));
+
+    getNetworking()->getPlayerPacket(ID_PLAYER_POSITION)->setPlayer(this);
+    getNetworking()->getPlayerPacket(ID_PLAYER_POSITION)->Send();
+
+    direction.rot[1] = sidewaysLean;
 }
 
 void LocalPlayer::updateCell(bool forceUpdate)

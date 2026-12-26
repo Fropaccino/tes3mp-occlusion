@@ -1318,7 +1318,7 @@ namespace MWWorld
                 cell change if it is not
             */
             if (mwmp::PlayerList::isDedicatedPlayer(ptr) &&
-                !mwmp::Main::get().getCellController()->isSameCell(mwmp::PlayerList::getPlayer(ptr)->cell, *newCell->getCell()))
+                !mwmp::PlayerList::getPlayer(ptr)->canBeShownInCell(*newCell->getCell()))
             {
                 ptr.getRefData().setPosition(originalPos);
                 return ptr;
@@ -1782,7 +1782,18 @@ namespace MWWorld
                 auto* physactor = mPhysics->getActor(actor);
                 assert(physactor);
                 const auto position = physactor->getSimulationPosition();
-                moveObject(actor, position.x(), position.y(), position.z(), false, false);
+                /*
+                    Start of tes3mp change (minor)
+
+                    DedicatedPlayers are shown where their own client has them, not where our physics would take them
+                */
+                mwmp::DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::isDedicatedPlayer(actor) ?
+                    mwmp::PlayerList::getPlayer(actor) : nullptr;
+                if (dedicatedPlayer == nullptr || !dedicatedPlayer->applySmoothedPosition())
+                    moveObject(actor, position.x(), position.y(), position.z(), false, false);
+                /*
+                    End of tes3mp change (minor)
+                */
             }
         }
 
