@@ -24,6 +24,11 @@ namespace mwmp
         bool avoidSendingInventoryPackets;
         bool isReceivingQuickKeys;
         bool isPlayingAnimation;
+        bool isEmoting; // playing one of our own emotes (resources/vfs/animations)
+        bool leftFirstPersonToEmote;
+        ESM::Position emotePosition;
+        std::string emoteGroup;
+        std::string previousEmoteGroup; // still getting up from this one before the next starts
         bool diedSinceArrestAttempt;
         unsigned int lastEnchantmentQuantity;
 
@@ -44,6 +49,7 @@ namespace mwmp
         void updateInventory(bool forceUpdate = false);
         void updateAttackOrCast();
         void updateAnimFlags(bool forceUpdate = false);
+        void updateEmote();
 
         void addItems();
         void addSpells();

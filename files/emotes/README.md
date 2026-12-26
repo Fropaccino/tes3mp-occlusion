@@ -1,0 +1,10 @@
+# Our own emotes
+
+`emotes.py` describes every emote as a few key poses (where the hips, hands and feet are, how far the back bends).
+`anim.py` turns those into bone rotations on the game's own skeletons, one for people and one for Khajiit and Argonians.
+
+- `MORROWIND_BSA=".../Morrowind.bsa" python3 export.py files/vfs` writes the two `mt_emotes.kf` files that ship with the game.
+- `MORROWIND_BSA=... python3 preview.py out.png mtsit hfa 0,1,2 180,90` draws an emote (h man, f woman, a Argonian) at those times from those sides.
+
+Group names start with `mt`; the client treats those as emotes (LocalPlayer::playAnimation). The server's emoteMenu.lua lists them.
+Needs numpy and Pillow. No game files or other mods' animations are included.

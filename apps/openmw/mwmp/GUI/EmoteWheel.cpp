@@ -26,8 +26,9 @@
 namespace
 {
     const std::string sEmotesRecord = "mt_emotes";
-    // What this build can show: 1 = popups, the wheel and searchable lists, 2 = also menus with icons (MenuContents.hpp)
-    const std::string sFeatures = "2";
+    // What this build can show: 1 = popups, the wheel and searchable lists, 2 = also menus with icons (MenuContents.hpp),
+    // 3 = also build 14: our own emotes (resources/vfs/animations)
+    const std::string sFeatures = "3";
     const size_t sMaxEmotes = 12;
     const float sCheckInterval = 0.5f;
     const float sPi = 3.14159265f;
