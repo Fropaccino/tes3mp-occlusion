@@ -48,6 +48,17 @@ namespace MWGui
 
             BackgroundImage* mBackground;
 
+            /*
+                Start of tes3mp addition
+
+                The server's logo above the buttons
+            */
+            MyGUI::ImageBox* mLogo;
+            void placeLogo();
+            /*
+                End of tes3mp addition
+            */
+
             MyGUI::ImageBox* mVideoBackground;
             VideoWidget* mVideo; // For animated main menus
 

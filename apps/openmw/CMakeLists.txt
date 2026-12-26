@@ -105,6 +105,7 @@ add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer Pla
     )
 
 add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection MenuContents MenuWindow WrapText TextInputDialog NameTags PartyBars PartyMarkers Popups EmoteWheel
+    LoadingArt
     )
 
 add_openmw_dir(mwmp/processors BaseClientPacketProcessor SystemProcessor PlayerProcessor ObjectProcessor ActorProcessor

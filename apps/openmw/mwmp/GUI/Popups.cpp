@@ -27,6 +27,9 @@ namespace
     const int sLineHeight = 18;
     const int sTop = 24;                // from the top of the screen
 
+    const std::string sJournalIcon = "m\\tx_book_open_02.dds";
+    const std::string sJournalSound = "book page2";
+
     const MyGUI::Colour sHeaderColour(0.79f, 0.65f, 0.38f);
     const MyGUI::Colour sTitleColour(0.95f, 0.84f, 0.54f);
     const MyGUI::Colour sTextColour(0.87f, 0.82f, 0.72f);
@@ -58,6 +61,26 @@ void mwmp::Popups::add(const std::string& message)
     std::getline(lines, popup.mText, '\0');
     if (!popup.mTitle.empty())
         mWaiting.push_back(popup);
+}
+
+void mwmp::Popups::addJournalUpdate(const std::string& quest)
+{
+    MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+    const std::string message = windowManager->getGameSettingString("sJournalEntry", "Your journal has been updated.");
+
+    Popup popup;
+    popup.mIcon = sJournalIcon;
+    popup.mSound = sJournalSound;
+    popup.mHeader = quest.empty() ? std::string() : message;
+    popup.mTitle = quest.empty() ? message : quest;
+
+    const auto isSame = [&] (const Popup& other)
+    {
+        return other.mHeader == popup.mHeader && other.mTitle == popup.mTitle;
+    };
+    if ((mShowing && isSame(mCurrent)) || std::any_of(mWaiting.begin(), mWaiting.end(), isSame))
+        return;
+    mWaiting.push_back(popup);
 }
 
 void mwmp::Popups::createWidgets()
@@ -94,6 +117,9 @@ void mwmp::Popups::show(const Popup& popup)
     int textWidth = 0;
     const auto place = [&] (MyGUI::TextBox* widget, const std::string& text)
     {
+        widget->setVisible(!text.empty());
+        if (text.empty())
+            return;
         widget->setCaption(wrapText(widget, MyGUI::TextIterator::toTagsString(text), maxTextWidth));
         const MyGUI::IntSize size = widget->getTextSize();
         const int height = std::max(sLineHeight, size.height);
@@ -116,9 +142,9 @@ void mwmp::Popups::update(float dt)
     {
         if (mWaiting.empty())
             return;
-        const Popup popup = mWaiting.front();
+        mCurrent = mWaiting.front();
         mWaiting.pop_front();
-        show(popup);
+        show(mCurrent);
         mShowing = true;
         mTimeShown = 0.f;
     }

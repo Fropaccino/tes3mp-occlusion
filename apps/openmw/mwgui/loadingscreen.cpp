@@ -27,6 +27,26 @@
 
 #include "backgroundimage.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include <MyGUI_TextIterator.h>
+#include "../mwmp/GUI/WrapText.hpp"
+/*
+    End of tes3mp addition
+*/
+
+namespace
+{
+    const double sWallpaperTime = 8000.0;   // in milliseconds, enough to read a tip
+    const double sTipDelay = 1000.0;        // only for loads that take a while, once in the game
+    const int sMaxTipWidth = 520;
+    const int sTipPadding = 14;
+    const int sTipGap = 10;
+}
+
 namespace MWGui
 {
 
@@ -43,12 +63,16 @@ namespace MWGui
         , mNestedLoadingCount(0)
         , mProgress(0)
         , mShowWallpaper(true)
+        , mArt(resourceSystem->getVFS())
     {
         mMainWidget->setSize(MyGUI::RenderManager::getInstance().getViewSize());
 
         getWidget(mLoadingText, "LoadingText");
         getWidget(mProgressBar, "ProgressBar");
         getWidget(mLoadingBox, "LoadingBox");
+        getWidget(mTipBox, "TipBox");
+        getWidget(mTipText, "TipText");
+        mTipBox->setVisible(false);
 
         mProgressBar->setScrollViewPage(1);
 
@@ -114,7 +138,38 @@ namespace MWGui
             mLoadingBox->setPosition(mMainWidget->getWidth()/2 - mLoadingBox->getWidth()/2, mMainWidget->getHeight()/2 - mLoadingBox->getHeight()/2);
         else
             mLoadingBox->setPosition(mMainWidget->getWidth()/2 - mLoadingBox->getWidth()/2, mMainWidget->getHeight() - mLoadingBox->getHeight() - 8);
+
+        placeTip();
     }
+
+    /*
+        Start of tes3mp addition
+
+        A tip above the loading bar
+    */
+    void LoadingScreen::changeTip()
+    {
+        const std::string tip = mArt.nextTip();
+        mTipBox->setVisible(!tip.empty());
+        if (tip.empty())
+            return;
+
+        const int maxWidth = std::min(sMaxTipWidth, mMainWidget->getWidth() - 60);
+        mTipText->setCaption(mwmp::wrapText(mTipText, MyGUI::TextIterator::toTagsString(tip), maxWidth));
+        const MyGUI::IntSize size = mTipText->getTextSize();
+        mTipBox->setSize(size.width + 2 * sTipPadding, size.height + 2 * sTipPadding);
+        mTipText->setCoord(sTipPadding, sTipPadding, size.width, size.height);
+        placeTip();
+    }
+
+    void LoadingScreen::placeTip()
+    {
+        mTipBox->setPosition((mMainWidget->getWidth() - mTipBox->getWidth()) / 2,
+            mLoadingBox->getTop() - mTipBox->getHeight() - sTipGap);
+    }
+    /*
+        End of tes3mp addition
+    */
 
     void LoadingScreen::setVisible(bool visible)
     {
@@ -185,6 +240,7 @@ namespace MWGui
 
         mVisible = visible;
         mLoadingBox->setVisible(mVisible);
+        mTipBox->setVisible(false);
         setVisible(true);
 
         if (!mVisible)
@@ -198,7 +254,15 @@ namespace MWGui
 
         if (mShowWallpaper)
         {
-            changeWallpaper();
+            // Loading at the start comes in several steps, so don't change it for each of them
+            if (mWallpaperShown && mTimer.time_m() <= mLastWallpaperChangeTime + sWallpaperTime)
+            {
+                mBackgroundImage->setVisible(true);
+                mSceneImage->setVisible(false);
+                mTipBox->setVisible(!mTipText->getCaption().empty());
+            }
+            else
+                changeWallpaper();
         }
 
         MWBase::Environment::get().getWindowManager()->pushGuiMode(mShowWallpaper ? GM_LoadingWallpaper : GM_Loading);
@@ -241,7 +305,25 @@ namespace MWGui
 
     void LoadingScreen::changeWallpaper ()
     {
-        if (!mSplashScreens.empty())
+        /*
+            Start of tes3mp change (major)
+
+            Prefer the server's own pictures, and change the tip along with them
+        */
+        mLastWallpaperChangeTime = mTimer.time_m();
+        mWallpaperShown = true;
+        changeTip();
+
+        const std::string picture = mArt.nextPicture();
+        if (!picture.empty())
+        {
+            mBackgroundImage->setVisible(true);
+            mBackgroundImage->setCoveringImage(picture, mwmp::LoadingArt::sPictureAspect);
+        }
+        else if (!mSplashScreens.empty())
+        /*
+            End of tes3mp change (major)
+        */
         {
             std::string const & randomSplash = mSplashScreens.at(Misc::Rng::rollDice(mSplashScreens.size()));
 
@@ -352,11 +434,11 @@ namespace MWGui
         if (mVisible && !needToDrawLoadingScreen())
             return;
 
-        if (mShowWallpaper && mTimer.time_m() > mLastWallpaperChangeTime + 5000*1)
-        {
-            mLastWallpaperChangeTime = mTimer.time_m();
+        if (mShowWallpaper && mTimer.time_m() > mLastWallpaperChangeTime + sWallpaperTime)
             changeWallpaper();
-        }
+
+        if (mVisible && !mShowWallpaper && !mTipBox->getVisible() && mTimer.time_m() > mLoadingOnTime + sTipDelay)
+            changeTip();
 
         if (!mShowWallpaper && mLastRenderTime < mLoadingOnTime)
         {

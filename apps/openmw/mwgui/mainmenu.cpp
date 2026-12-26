@@ -18,6 +18,16 @@
 #include "backgroundimage.hpp"
 #include "videowidget.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "../mwmp/GUI/LoadingArt.hpp"
+/*
+    End of tes3mp addition
+*/
+
 namespace MWGui
 {
 
@@ -26,6 +36,7 @@ namespace MWGui
         , mWidth (w), mHeight (h)
         , mVFS(vfs), mButtonBox(nullptr)
         , mBackground(nullptr)
+        , mLogo(nullptr)
         , mVideoBackground(nullptr)
         , mVideo(nullptr)
         , mSaveGameDialog(nullptr)
@@ -192,7 +203,19 @@ namespace MWGui
             {
                 mBackground = MyGUI::Gui::getInstance().createWidgetReal<BackgroundImage>("ImageBox", 0,0,1,1,
                     MyGUI::Align::Stretch, "Menu");
-                mBackground->setBackgroundImage("textures\\menu_morrowind.dds", true, stretch);
+                /*
+                    Start of tes3mp change (minor)
+
+                    Prefer one of the server's own pictures
+                */
+                const std::string picture = mwmp::LoadingArt(mVFS).nextPicture();
+                if (!picture.empty())
+                    mBackground->setCoveringImage(picture, mwmp::LoadingArt::sPictureAspect);
+                else
+                    mBackground->setBackgroundImage("textures\\menu_morrowind.dds", true, stretch);
+                /*
+                    End of tes3mp change (minor)
+                */
             }
             mBackground->setVisible(true);
         }
@@ -325,5 +348,33 @@ namespace MWGui
         else
             mButtonBox->setCoord (mWidth/2 - maxwidth/2, mHeight/2 - curH/2, maxwidth, curH);
 
+        placeLogo();
     }
+
+    /*
+        Start of tes3mp addition
+
+        The server's logo above the buttons
+    */
+    void MainMenu::placeLogo()
+    {
+        if (!mLogo)
+        {
+            if (!mVFS->exists(mwmp::LoadingArt::sLogo))
+                return;
+            mLogo = mMainWidget->createWidget<MyGUI::ImageBox>("ImageBox", MyGUI::IntCoord(), MyGUI::Align::Default);
+            mLogo->setNeedMouseFocus(false);
+            mLogo->setImageTexture(mwmp::LoadingArt::sLogo);
+        }
+
+        const int margin = 12;
+        const int space = mButtonBox->getTop() - 2 * margin;
+        const int height = std::min(std::min(180, space), (mWidth - 2 * margin) / 4);
+        mLogo->setVisible(height > 0);
+        if (height > 0)
+            mLogo->setCoord((mWidth - 4 * height) / 2, mButtonBox->getTop() - margin - height, 4 * height, height);
+    }
+    /*
+        End of tes3mp addition
+    */
 }

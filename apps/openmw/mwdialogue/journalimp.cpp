@@ -16,6 +16,37 @@
 
 #include "../mwgui/messagebox.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "../mwmp/Main.hpp"
+#include "../mwmp/GUIController.hpp"
+/*
+    End of tes3mp addition
+*/
+
+namespace
+{
+    /*
+        Start of tes3mp addition
+
+        During a conversation the usual message is only a line in the conversation window, which is easy to miss,
+        so show a popup with the quest as well
+    */
+    void showJournalUpdate(const std::string& quest)
+    {
+        MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+        windowManager->messageBox("#{sJournalEntry}");
+        if (windowManager->getMode() == MWGui::GM_Dialogue)
+            mwmp::Main::get().getGUIController()->showJournalPopup(quest);
+    }
+    /*
+        End of tes3mp addition
+    */
+}
+
 namespace MWDialogue
 {
     Quest& Journal::getQuest (const std::string& id)
@@ -112,7 +143,7 @@ namespace MWDialogue
                 if (getJournalIndex(id) < index)
                 {
                     setJournalIndex(id, index);
-                    MWBase::Environment::get().getWindowManager()->messageBox ("#{sJournalEntry}");
+                    showJournalUpdate(getQuest(id).getName());
                 }
                 return;
             }
@@ -141,7 +172,7 @@ namespace MWDialogue
         if (!entry.getText().empty())
         {
             mJournal.push_back (entry);
-            MWBase::Environment::get().getWindowManager()->messageBox ("#{sJournalEntry}");
+            showJournalUpdate(quest.getName());
         }
     }
 

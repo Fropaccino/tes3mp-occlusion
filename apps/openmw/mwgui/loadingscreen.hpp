@@ -10,6 +10,16 @@
 
 #include <components/loadinglistener/loadinglistener.hpp>
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "../mwmp/GUI/LoadingArt.hpp"
+/*
+    End of tes3mp addition
+*/
+
 namespace osgViewer
 {
     class Viewer;
@@ -89,6 +99,22 @@ namespace MWGui
         std::unique_ptr<MyGUI::ITexture> mGuiTexture;
 
         void changeWallpaper();
+
+        /*
+            Start of tes3mp addition
+
+            The server's own pictures and tips
+        */
+        void changeTip();
+        void placeTip();
+
+        mwmp::LoadingArt mArt;
+        MyGUI::Widget* mTipBox;
+        MyGUI::TextBox* mTipText;
+        bool mWallpaperShown = false;
+        /*
+            End of tes3mp addition
+        */
 
         void draw();
     };

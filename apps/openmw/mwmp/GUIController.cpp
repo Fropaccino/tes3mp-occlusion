@@ -269,6 +269,13 @@ void mwmp::GUIController::pingForParty()
         mPartyMarkers->requestPing();
 }
 
+void mwmp::GUIController::showJournalPopup(const std::string& quest)
+{
+    if (!mPopups)
+        mPopups.reset(new Popups);
+    mPopups->addJournalUpdate(quest);
+}
+
 void mwmp::GUIController::updatePopups(float dt)
 {
     if (mPopups)

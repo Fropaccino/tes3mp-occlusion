@@ -80,6 +80,8 @@ namespace mwmp
         /// Mark what the player looks at for their party
         void pingForParty();
         void updatePopups(float dt);
+        /// Popup for a journal update during a conversation, when the game only adds a line to the conversation
+        void showJournalPopup(const std::string& quest);
         void updateEmoteWheel(float dt);
 
         /// Null until the player is in the game

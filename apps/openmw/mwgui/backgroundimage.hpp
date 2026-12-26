@@ -22,12 +22,23 @@ namespace MWGui
          */
         void setBackgroundImage (const std::string& image, bool fixedRatio=true, bool stretch=true);
 
+        /*
+            Start of tes3mp addition
+
+            Fill the whole screen without distorting the image, cutting off what sticks out
+        */
+        void setCoveringImage (const std::string& image, double aspect);
+        /*
+            End of tes3mp addition
+        */
+
         void setSize (const MyGUI::IntSize &_value) override;
         void setCoord (const MyGUI::IntCoord &_value) override;
 
     private:
         MyGUI::ImageBox* mChild;
         double mAspect;
+        bool mCover = false;
 
         void adjustSize();
     };

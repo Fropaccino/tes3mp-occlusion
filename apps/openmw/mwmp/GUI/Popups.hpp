@@ -26,6 +26,8 @@ namespace mwmp
         ~Popups();
 
         void add(const std::string& message);
+        /// The journal was updated; quest can be empty. Several updates of a quest in a row show once.
+        void addJournalUpdate(const std::string& quest);
         void update(float dt);
 
     private:
@@ -42,6 +44,7 @@ namespace mwmp
         void show(const Popup& popup);
 
         std::deque<Popup> mWaiting;
+        Popup mCurrent;
         float mTimeShown = 0.f;
         bool mShowing = false;
 
