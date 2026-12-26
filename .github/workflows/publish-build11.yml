@@ -1,0 +1,42 @@
+name: Publish tested build 11
+
+# One time: publishes the zip of the tested "Test build" run as build-11, without building again
+on:
+  push:
+    branches: ['publish-build11']
+    paths: ['.github/workflows/publish-build11.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "51897576878"
+      TARGET: "215b476ff064c110c11395ade4e8f285e954f30b"
+      EXE_SHA256: "e2c11a26062ea133d02a2010eb2d0ee90af6158c9e645c76d55941b66eaced3f"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 215b476ff064c110c11395ade4e8f285e954f30b
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 10:
+          - Party members have a marker in the world with their distance, also behind walls. G pings a spot, enemy, person or thing for the party.
+          - Chat bubbles above heads, and a name, level and health bar on enemies in a fight and duel opponents.
+          - Emote wheel (hold B), achievement popups, and a search box in long lists.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-11 TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 11)" --notes-file notes.md
