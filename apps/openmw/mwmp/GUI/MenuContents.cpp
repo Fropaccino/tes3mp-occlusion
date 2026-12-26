@@ -18,6 +18,8 @@ namespace
 {
     const std::string sMenuHeader = "mt_menu";
     const std::string sGameDataPrefix = "mt_list:";
+    const std::string sItemIconPrefix = "item:";
+    const std::string sSpellIconPrefix = "spell:";
     const std::string sQuestIcon = "m\\tx_book_02.dds";
 
     bool isColorCode(const std::string& text, size_t position)
@@ -54,6 +56,56 @@ namespace
     bool startsWith(const std::string& text, const std::string& start)
     {
         return text.compare(0, start.size(), start) == 0;
+    }
+
+    const MWWorld::ESMStore& getStore()
+    {
+        return MWBase::Environment::get().getWorld()->getStore();
+    }
+
+    template <class T>
+    bool findItemIcon(const std::string& id, std::string& icon)
+    {
+        const T* record = getStore().get<T>().search(id);
+        if (record)
+            icon = record->mIcon;
+        return record != nullptr;
+    }
+
+    std::string getItemIcon(const std::string& id)
+    {
+        std::string icon;
+        findItemIcon<ESM::Weapon>(id, icon) || findItemIcon<ESM::Armor>(id, icon) || findItemIcon<ESM::Clothing>(id, icon)
+            || findItemIcon<ESM::Book>(id, icon) || findItemIcon<ESM::Potion>(id, icon) || findItemIcon<ESM::Ingredient>(id, icon)
+            || findItemIcon<ESM::Miscellaneous>(id, icon) || findItemIcon<ESM::Light>(id, icon)
+            || findItemIcon<ESM::Apparatus>(id, icon) || findItemIcon<ESM::Lockpick>(id, icon)
+            || findItemIcon<ESM::Probe>(id, icon) || findItemIcon<ESM::Repair>(id, icon);
+        return icon;
+    }
+
+    std::string getSpellIcon(const ESM::Spell& spell)
+    {
+        if (spell.mEffects.mList.empty())
+            return "";
+        const ESM::MagicEffect* effect = getStore().get<ESM::MagicEffect>().search(spell.mEffects.mList.front().mEffectID);
+        if (!effect)
+            return "";
+        // The bigger version of the icon, as in the quick keys menu
+        std::string icon = effect->mIcon;
+        return icon.insert(icon.find_last_of("\\/") + 1, "b_");
+    }
+
+    /// An icon from the server is a file, or "item:<id>" or "spell:<id>" for the icon of that item or spell
+    std::string readIcon(const std::string& text)
+    {
+        if (startsWith(text, sItemIconPrefix))
+            return getItemIcon(text.substr(sItemIconPrefix.size()));
+        if (startsWith(text, sSpellIconPrefix))
+        {
+            const ESM::Spell* spell = getStore().get<ESM::Spell>().search(text.substr(sSpellIconPrefix.size()));
+            return spell ? getSpellIcon(*spell) : "";
+        }
+        return text;
     }
 }
 
@@ -99,7 +151,7 @@ void mwmp::MenuContents::readHeader(const std::string& label)
         if (key == "title")
             mTitle = value;
         else if (key == "icon")
-            mIcon = value;
+            mIcon = readIcon(value);
         else if (key == "text")
             addLine(mText, value);
         else if (key == "note")
@@ -117,14 +169,14 @@ void mwmp::MenuContents::readRow(const std::string& line, const std::string& ans
     fields.resize(6);
     const std::string& kind = fields[0];
     if (kind == "s")
-        mSections.push_back({ fields[1], fields[2], fields[4] });
+        mSections.push_back({ readIcon(fields[1]), fields[2], fields[4] });
     else if (kind == "b")
         mButtons.push_back({ fields[2], answer });
     else
     {
         Row row;
         row.mKind = kind == "i" ? Row::Text : kind == "d" ? Row::Dim : Row::Pick;
-        row.mIcon = fields[1];
+        row.mIcon = readIcon(fields[1]);
         row.mName = fields[2];
         row.mDescription = fields[3];
         row.mRight = fields[4];
@@ -172,13 +224,12 @@ void mwmp::MenuContents::addRecord(const std::string& id, const std::string& nam
 template <class T>
 void mwmp::MenuContents::addItems()
 {
-    for (const T& record : MWBase::Environment::get().getWorld()->getStore().get<T>())
+    for (const T& record : getStore().get<T>())
         addRecord(record.mId, record.mName, record.mIcon);
 }
 
 void mwmp::MenuContents::addGameData(const std::string& kind)
 {
-    const MWWorld::ESMStore& store = MWBase::Environment::get().getWorld()->getStore();
     const size_t first = mRows.size();
     if (kind == "items")
     {
@@ -197,30 +248,17 @@ void mwmp::MenuContents::addGameData(const std::string& kind)
     }
     else if (kind == "spells")
     {
-        for (const ESM::Spell& spell : store.get<ESM::Spell>())
-        {
-            std::string icon;
-            if (!spell.mEffects.mList.empty())
-            {
-                const ESM::MagicEffect* effect = store.get<ESM::MagicEffect>().search(spell.mEffects.mList.front().mEffectID);
-                if (effect)
-                {
-                    // The bigger version of the icon, as in the quick keys menu
-                    icon = effect->mIcon;
-                    icon.insert(icon.find_last_of("\\/") + 1, "b_");
-                }
-            }
-            addRecord(spell.mId, spell.mName, icon);
-        }
+        for (const ESM::Spell& spell : getStore().get<ESM::Spell>())
+            addRecord(spell.mId, spell.mName, getSpellIcon(spell));
     }
     else if (kind == "creatures")
     {
-        for (const ESM::Creature& creature : store.get<ESM::Creature>())
+        for (const ESM::Creature& creature : getStore().get<ESM::Creature>())
             addRecord(creature.mId, creature.mName, "");
     }
     else if (kind == "quests")
     {
-        for (const ESM::Dialogue& dialogue : store.get<ESM::Dialogue>())
+        for (const ESM::Dialogue& dialogue : getStore().get<ESM::Dialogue>())
         {
             if (dialogue.mType != ESM::Dialogue::Journal)
                 continue;

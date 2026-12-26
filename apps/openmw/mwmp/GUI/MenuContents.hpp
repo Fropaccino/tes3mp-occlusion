@@ -12,6 +12,8 @@ namespace mwmp
     ///   title=, icon=, text=, note=, progress=<0 to 100>, progresstext=
     /// text= and note= can come more than once, for more than one line.
     ///
+    /// An icon is a file under Data Files\\icons, or "item:<id>" or "spell:<id>" for the icon of an item or spell.
+    ///
     /// Each row has tab-separated fields: kind, icon, name, description, text on the right, progress. All but the
     /// kind and the name can be empty. The kinds are:
     ///   r  a row to pick              d  the same, darker (something they don't have yet)
