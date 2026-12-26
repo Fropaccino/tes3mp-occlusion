@@ -32,15 +32,15 @@ namespace osg
 
 namespace mwmp
 {
-    class DedicatedPlayer;
+    class BasePlayer;
     class InspectPreview;
     class ServerItemModel;
 
-    /// Looking at another player: their character with everything they wear, their title and their stats.
+    /// Looking at another player, or at yourself: their character with everything they wear, their title and their stats.
     ///
     /// The server sends a list with the number sMessageId. Its text has the lines
     ///   player=<name>, title=, level=, race=<id>, class=<id, or the name of their own class>, faction=,
-    ///   about=<their own description>
+    ///   about=<their own description>, self=1 when it's the player of this game
     /// and its rows are "<column>\t<name>\t<value>" with the column l (left) or r (right). A row without a value is
     /// a heading. What they wear and their health come from their character in this game.
     class InspectWindow : public MWGui::WindowModal
@@ -58,10 +58,10 @@ namespace mwmp
 
     private:
         /// Null when they aren't near enough for this game to know them, or have the shape of a creature
-        DedicatedPlayer* findPlayer() const;
+        const BasePlayer* findPlayer(MWWorld::Ptr& ptr) const;
 
-        void updateGear(DedicatedPlayer& player);
-        void updateBars(DedicatedPlayer& player);
+        void updateGear(const BasePlayer& player, const MWWorld::Ptr& playerPtr);
+        void updateBars(const MWWorld::Ptr& ptr);
         void placeWindow();
         void close();
 
@@ -71,6 +71,7 @@ namespace mwmp
 
         osg::Group* mSceneRoot;
         std::string mPlayerName;
+        bool mIsSelf = false;
         std::string mGear;              // what the picture shows
         float mTimeToUpdate = 0.f;
         float mAngle = 0.f;

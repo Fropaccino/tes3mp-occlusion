@@ -39,6 +39,7 @@
 
 #include "../DedicatedPlayer.hpp"
 #include "../GUIController.hpp"
+#include "../LocalPlayer.hpp"
 #include "../Main.hpp"
 #include "../PlayerList.hpp"
 
@@ -118,6 +119,7 @@ void mwmp::InspectWindow::show(const std::string& label, const std::string& data
 {
     std::map<std::string, std::string> values = readValues(label);
     mPlayerName = values["player"];
+    mIsSelf = values["self"] == "1";
     const std::string name = MyGUI::TextIterator::toTagsString(mPlayerName).asUTF8();
     mMainWidget->castType<MyGUI::Window>()->setCaption(name);
     mName->setCaption(name);
@@ -170,35 +172,44 @@ void mwmp::InspectWindow::show(const std::string& label, const std::string& data
     mNoPicture->setVisible(true);
     mGearModel->setItems({});
     mGearView->update();
-    DedicatedPlayer* player = findPlayer();
+    MWWorld::Ptr ptr;
+    const BasePlayer* player = findPlayer(ptr);
     for (MWGui::Widgets::MWDynamicStat* bar : mBars)
         bar->setVisible(player != nullptr);
 
     placeWindow();
     if (player)
     {
-        updateBars(*player);
-        updateGear(*player);
+        updateBars(ptr);
+        updateGear(*player, ptr);
     }
     if (!isVisible())
         setVisible(true);
 }
 
-mwmp::DedicatedPlayer* mwmp::InspectWindow::findPlayer() const
+const mwmp::BasePlayer* mwmp::InspectWindow::findPlayer(MWWorld::Ptr& ptr) const
 {
-    DedicatedPlayer* found = nullptr;
+    if (mIsSelf)
+    {
+        ptr = MWBase::Environment::get().getWorld()->getPlayerPtr();
+        return Main::get().getLocalPlayer();
+    }
+
+    const DedicatedPlayer* found = nullptr;
     PlayerList::forEach([&] (const RakNet::RakNetGUID& /*guid*/, DedicatedPlayer& player)
     {
         if (player.getRef() && Misc::StringUtils::ciEqual(player.npc.mName, mPlayerName)
             && player.getPtr().getTypeName() == typeid(ESM::NPC).name())
+        {
             found = &player;
+            ptr = player.getPtr();
+        }
     });
     return found;
 }
 
-void mwmp::InspectWindow::updateBars(DedicatedPlayer& player)
+void mwmp::InspectWindow::updateBars(const MWWorld::Ptr& ptr)
 {
-    const MWWorld::Ptr ptr = player.getPtr();
     const MWMechanics::CreatureStats& stats = ptr.getClass().getCreatureStats(ptr);
     for (int i = 0; i < 3; ++i)
     {
@@ -207,9 +218,10 @@ void mwmp::InspectWindow::updateBars(DedicatedPlayer& player)
     }
 }
 
-void mwmp::InspectWindow::updateGear(DedicatedPlayer& player)
+void mwmp::InspectWindow::updateGear(const BasePlayer& player, const MWWorld::Ptr& playerPtr)
 {
-    std::string gear = player.npc.mRace + "|" + player.npc.mHead + "|" + player.npc.mHair;
+    const ESM::NPC& npc = *playerPtr.get<ESM::NPC>()->mBase;
+    std::string gear = npc.mRace + "|" + npc.mHead + "|" + npc.mHair;
     for (const Item& item : player.equipmentItems)
         gear += "\n" + item.refId + "|" + std::to_string(item.count);
     if (gear == mGear)
@@ -217,7 +229,7 @@ void mwmp::InspectWindow::updateGear(DedicatedPlayer& player)
     mGear = gear;
 
     MWBase::World* world = MWBase::Environment::get().getWorld();
-    std::unique_ptr<MWWorld::ManualRef> character(new MWWorld::ManualRef(world->getStore(), player.npc.mId));
+    std::unique_ptr<MWWorld::ManualRef> character(new MWWorld::ManualRef(world->getStore(), npc.mId));
     const MWWorld::Ptr ptr = character->getPtr();
     MWWorld::InventoryStore& store = ptr.getClass().getInventoryStore(ptr);
     store.clear();
@@ -286,10 +298,11 @@ void mwmp::InspectWindow::onFrame(float duration)
         return;
     mTimeToUpdate = sUpdateInterval;
     // When they walk away or leave, the window keeps what it showed last
-    if (DedicatedPlayer* player = findPlayer())
+    MWWorld::Ptr ptr;
+    if (const BasePlayer* player = findPlayer(ptr))
     {
-        updateBars(*player);
-        updateGear(*player);
+        updateBars(ptr);
+        updateGear(*player, ptr);
     }
 }
 

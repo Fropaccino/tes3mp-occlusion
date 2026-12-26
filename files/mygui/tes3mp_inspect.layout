@@ -58,7 +58,7 @@
 
         <Widget type="HBox" position="4 474 676 28" align="Bottom HStretch">
             <Widget type="AutoSizedTextBox" skin="SandText">
-                <Property key="Caption" value="Drag the picture to turn them."/>
+                <Property key="Caption" value="Drag the picture to turn it."/>
             </Widget>
             <Widget type="Spacer"/>
             <Widget type="AutoSizedButton" skin="MW_Button" name="CloseButton">
