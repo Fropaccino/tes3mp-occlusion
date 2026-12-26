@@ -5,7 +5,9 @@
 #include <deque>
 #include <map>
 #include <string>
+#include <vector>
 
+#include <MyGUI_Types.h>
 #include <RakNetTypes.h>
 
 #include <osg/Vec3f>
@@ -13,6 +15,7 @@
 namespace MyGUI
 {
     class EditBox;
+    class ImageBox;
     class ProgressBar;
     class TextBox;
     class Widget;
@@ -51,6 +54,9 @@ namespace mwmp
         /// colour: 0xRRGGBB
         void addMessage(const std::string& speaker, const std::string& text, int colour);
 
+        /// Is the name of this actor above their head right now, so that nothing else needs to show it?
+        bool isShowing(const MWWorld::Ptr& ptr) const;
+
     private:
         /// A line of text with a dark outline, to stay readable in front of anything
         struct Line
@@ -63,8 +69,11 @@ namespace mwmp
         struct Bubble
         {
             MyGUI::Widget* mRoot = nullptr;
-            MyGUI::EditBox* mText = nullptr;
-            std::string mCaption;
+            MyGUI::Widget* mBox = nullptr;
+            MyGUI::ImageBox* mTail = nullptr;             // points down at the speaker
+            std::array<MyGUI::EditBox*, 3> mTexts{};      // one for each message
+            std::array<MyGUI::Widget*, 2> mDividers{};
+            std::string mCaptions;
             int mFontHeight = 0;
         };
 
@@ -84,6 +93,7 @@ namespace mwmp
             float mHeight = 0.f;         // of the tag above the actor's position, smoothed
             float mAlpha = 0.f;
             float mTimeToCheck = 0.f;    // until the next check of the line of sight and the texts
+            float mPush = 0.f;           // up, to stay clear of other tags
             float mHealth = -1.f;        // shown by the bar, moves to the actual one
             float mTimeAfterDeath = 0.f; // for the empty bar of an enemy who just died
             bool mInSight = false;
@@ -110,6 +120,7 @@ namespace mwmp
         std::map<RakNet::RakNetGUID, Tag> mTags;
         std::map<int, Tag> mEnemies;     // by actorId
         float mTimeToEnemyCheck = 0.f;
+        std::vector<MyGUI::IntRect> mTaken; // by the tags already placed in this frame
         const bool mNamesEnabled;
         const float mMaxDistance;
         const bool mBubblesEnabled;

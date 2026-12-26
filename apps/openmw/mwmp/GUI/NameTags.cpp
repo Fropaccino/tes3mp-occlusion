@@ -8,6 +8,8 @@
 #include <MyGUI_EditBox.h>
 #include <MyGUI_EditText.h>
 #include <MyGUI_Gui.h>
+#include <MyGUI_ImageBox.h>
+#include <MyGUI_ITexture.h>
 #include <MyGUI_LayerManager.h>
 #include <MyGUI_ProgressBar.h>
 #include <MyGUI_RenderManager.h>
@@ -57,10 +59,44 @@ namespace
     const int sBarRange = 1000;
     const int sBarHeight = 10;
 
-    const size_t sMaxMessages = 3;          // of one player at the same time
     const size_t sMaxMessageLength = 200;   // in bytes
     const float sMessageFadeTime = 0.4f;
     const int sBubblePadding = 6;
+    const int sDividerHeight = 8;
+    const std::string sTailTexture = "mt_bubble_tail";
+    const int sTailWidth = 16;
+    const int sTailHeight = 9;
+    const int sTailOverlap = 2;             // the border of the box that the tail opens
+
+    // The tail in the colors of the thin border of the game's own menus
+    void createTailTexture()
+    {
+        MyGUI::RenderManager& renderer = MyGUI::RenderManager::getInstance();
+        if (renderer.getTexture(sTailTexture))
+            return;
+
+        MyGUI::ITexture* texture = renderer.createTexture(sTailTexture);
+        texture->createManual(sTailWidth, sTailHeight, MyGUI::TextureUsage::Write, MyGUI::PixelFormat::R8G8B8A8);
+        const float opacity = Settings::Manager::getFloat("menu transparency", "GUI");
+        const unsigned char background = static_cast<unsigned char>(std::min(1.f, std::max(0.f, opacity)) * 255);
+
+        unsigned char* pixel = static_cast<unsigned char*>(texture->lock(MyGUI::TextureUsage::Write));
+        for (int y = 0; y < sTailHeight; ++y)
+        {
+            const int left = std::max(0, y - sTailOverlap + 1);
+            const int right = sTailWidth - 1 - left;
+            for (int x = 0; x < sTailWidth; ++x, pixel += 4)
+            {
+                const bool isBorder = (x == left || x == right) && y >= sTailOverlap - 1;
+                const bool isInside = x > left && x < right;
+                pixel[0] = isBorder ? 196 : 0;
+                pixel[1] = isBorder ? 180 : 0;
+                pixel[2] = isBorder ? 131 : 0;
+                pixel[3] = isBorder ? 255 : (isInside ? (y < sTailOverlap ? 255 : background) : 0);
+            }
+        }
+        texture->unlock();
+    }
 
     float getMessageTime(const std::string& text)
     {
@@ -178,19 +214,36 @@ void mwmp::NameTags::create(Tag& tag)
     tag.mBar->setProgressRange(sBarRange);
     tag.mBar->setVisible(false);
 
+    createTailTexture();
     Bubble& bubble = tag.mBubble;
-    bubble.mRoot = MyGUI::Gui::getInstance().createWidget<MyGUI::Widget>("HUD_Box",
+    bubble.mRoot = MyGUI::Gui::getInstance().createWidget<MyGUI::Widget>("",
         MyGUI::IntCoord(0, 0, 64, 32), MyGUI::Align::Default, layer);
     bubble.mRoot->setNeedMouseFocus(false);
     bubble.mRoot->setVisible(false);
-    bubble.mText = bubble.mRoot->createWidget<MyGUI::EditBox>("SandText",
-        MyGUI::IntCoord(sBubblePadding, sBubblePadding, 32, 16), MyGUI::Align::Default);
-    bubble.mText->setNeedMouseFocus(false);
-    bubble.mText->setNeedKeyFocus(false);
-    bubble.mText->setEditStatic(true);
-    bubble.mText->setEditMultiLine(true);
-    bubble.mText->setEditWordWrap(true);
-    bubble.mText->setTextAlign(MyGUI::Align::HCenter | MyGUI::Align::Top);
+    bubble.mBox = bubble.mRoot->createWidget<MyGUI::Widget>("HUD_Box",
+        MyGUI::IntCoord(0, 0, 64, 32), MyGUI::Align::Default);
+    bubble.mBox->setNeedMouseFocus(false);
+    bubble.mTail = bubble.mRoot->createWidget<MyGUI::ImageBox>("ImageBox",
+        MyGUI::IntCoord(0, 0, sTailWidth, sTailHeight), MyGUI::Align::Default);
+    bubble.mTail->setNeedMouseFocus(false);
+    bubble.mTail->setImageTexture(sTailTexture);
+    for (MyGUI::Widget*& divider : bubble.mDividers)
+    {
+        divider = bubble.mBox->createWidget<MyGUI::Widget>("MW_HLine",
+            MyGUI::IntCoord(0, 0, 512, 10), MyGUI::Align::Default);
+        divider->setNeedMouseFocus(false);
+    }
+    for (MyGUI::EditBox*& text : bubble.mTexts)
+    {
+        text = bubble.mBox->createWidget<MyGUI::EditBox>("SandText",
+            MyGUI::IntCoord(sBubblePadding, sBubblePadding, 32, 16), MyGUI::Align::Default);
+        text->setNeedMouseFocus(false);
+        text->setNeedKeyFocus(false);
+        text->setEditStatic(true);
+        text->setEditMultiLine(true);
+        text->setEditWordWrap(true);
+        text->setTextAlign(MyGUI::Align::HCenter | MyGUI::Align::Top);
+    }
 }
 
 void mwmp::NameTags::destroy(Tag& tag)
@@ -233,9 +286,10 @@ void mwmp::NameTags::addMessage(const std::string& speaker, const std::string& t
         message.mCaption = colourTag + MyGUI::TextIterator::toTagsString(shortened).asUTF8();
         message.mTimeLeft = getMessageTime(shortened);
 
-        std::deque<Message>& messages = mTags[guid].mMessages;
+        Tag& tag = mTags[guid];
+        std::deque<Message>& messages = tag.mMessages;
         messages.push_back(message);
-        if (messages.size() > sMaxMessages)
+        if (messages.size() > tag.mBubble.mTexts.size())
             messages.pop_front();
     });
 }
@@ -248,8 +302,30 @@ void mwmp::NameTags::updateMessages(Tag& tag, float dt)
         [] (const Message& message) { return message.mTimeLeft <= 0.f; }), tag.mMessages.end());
 }
 
+bool mwmp::NameTags::isShowing(const MWWorld::Ptr& ptr) const
+{
+    if (ptr.isEmpty() || !ptr.getClass().isActor())
+        return false;
+
+    const Tag* tag = nullptr;
+    if (PlayerList::isDedicatedPlayer(ptr))
+    {
+        const auto found = mTags.find(PlayerList::getPlayer(ptr)->guid);
+        tag = found != mTags.end() ? &found->second : nullptr;
+    }
+    else
+    {
+        const auto found = mEnemies.find(ptr.getClass().getCreatureStats(ptr).getActorId());
+        tag = found != mEnemies.end() ? &found->second : nullptr;
+    }
+
+    return tag && tag->mAlpha > 0.5f && tag->mName.mBoxes.back() && tag->mName.mBoxes.back()->getVisible();
+}
+
 void mwmp::NameTags::update(const osg::Camera& camera, float dt)
 {
+    mTaken.clear();
+
     if (!mNamesEnabled && !mBubblesEnabled && !mBarsEnabled)
         return;
 
@@ -476,6 +552,8 @@ void mwmp::NameTags::draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& 
         static_cast<float>(world->getActorHeadTransform(ptr).getTrans().z()) - position.z());
     if (height < 1.f)
         height = 2.f * world->getHalfExtents(ptr).z(); // creatures without a head bone
+    else if (!ptr.getClass().isNpc())
+        height = std::max(height, 2.f * world->getHalfExtents(ptr).z()); // or with a lot of head above it
     height += sGapAboveHead * scale;
     if (stats.getActiveSpells().isSpellActive(sSpeakingSpell))
         height = std::max(height, sSpeakingHeight * scale);
@@ -511,6 +589,36 @@ void mwmp::NameTags::draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& 
     const float closeness = std::min(1.f, 500.f / std::max(1.f, distance));
     const int fontHeight = sMinFontHeight + static_cast<int>(std::lround((sMaxFontHeight - sMinFontHeight) * closeness));
 
+    const int titleHeight = std::max(sMinFontHeight, fontHeight - 3);
+    const auto setFontHeight = [] (Line& line, int textHeight)
+    {
+        for (MyGUI::TextBox* box : line.mBoxes)
+        {
+            if (box->getFontHeight() != textHeight)
+                box->setFontHeight(textHeight);
+        }
+        return line.mText.empty() ? 0 : line.mBoxes.back()->getTextSize().width + 4;
+    };
+    const int barWidth = fontHeight * 5;
+    const bool hasBar = tag.mFighting || (tag.mBar->getVisible() && stats.isDead());
+    const int width = std::max({ setFontHeight(tag.mName, fontHeight), setFontHeight(tag.mTitle, titleHeight),
+        hasBar ? barWidth : 0 });
+    const int tagHeight = fontHeight + 2 + (hasBar ? sBarHeight + 1 : 0) + (tag.mTitle.mText.empty() ? 0 : titleHeight + 2);
+
+    // Move up when it would cover the tag of someone else
+    int free = bottom;
+    for (size_t i = 0; i < mTaken.size(); ++i)
+    {
+        for (const MyGUI::IntRect& taken : mTaken)
+        {
+            if (x - width / 2 < taken.right && x + width / 2 > taken.left && free - tagHeight < taken.bottom && free > taken.top)
+                free = taken.top - 1;
+        }
+    }
+    tag.mPush += (bottom - free - tag.mPush) * std::min(1.f, 10.f * dt);
+    bottom -= static_cast<int>(std::lround(tag.mPush));
+    mTaken.emplace_back(x - width / 2, bottom - tagHeight, x + width / 2, bottom);
+
     // The title goes under the name
     const auto place = [&] (Line& line, int textHeight)
     {
@@ -521,11 +629,6 @@ void mwmp::NameTags::draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& 
         }
 
         static const int offsets[][2] = { {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {0, 0} };
-        for (MyGUI::TextBox* box : line.mBoxes)
-        {
-            if (box->getFontHeight() != textHeight)
-                box->setFontHeight(textHeight);
-        }
         const MyGUI::IntSize size(line.mBoxes.back()->getTextSize().width + 4, textHeight + 2);
         bottom -= size.height;
         for (size_t i = 0; i < line.mBoxes.size(); ++i)
@@ -536,7 +639,7 @@ void mwmp::NameTags::draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& 
         setVisible(line, true);
     };
 
-    if (tag.mFighting || (tag.mBar->getVisible() && stats.isDead()))
+    if (hasBar)
     {
         const MWMechanics::DynamicStat<float>& health = stats.getHealth();
         const float actual = health.getModified() > 0.f
@@ -551,9 +654,8 @@ void mwmp::NameTags::draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& 
         if (tag.mBar->getProgressPosition() != progress)
             tag.mBar->setProgressPosition(progress);
 
-        const int width = fontHeight * 5;
         bottom -= sBarHeight;
-        tag.mBar->setCoord(x - width / 2, bottom, width, sBarHeight);
+        tag.mBar->setCoord(x - barWidth / 2, bottom, barWidth, sBarHeight);
         tag.mBar->setAlpha(tag.mAlpha);
         tag.mBar->setVisible(true);
         bottom -= 1;
@@ -561,9 +663,9 @@ void mwmp::NameTags::draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& 
     else if (tag.mBar->getVisible())
         tag.mBar->setVisible(false);
 
-    place(tag.mTitle, std::max(sMinFontHeight, fontHeight - 3));
+    place(tag.mTitle, titleHeight);
     place(tag.mName, fontHeight);
-    drawBubble(tag, x, bottom - 4, std::max(sMinFontHeight + 1, fontHeight - 2));
+    drawBubble(tag, x, bottom - 3, std::max(sMinFontHeight + 1, fontHeight - 2));
 }
 
 void mwmp::NameTags::drawBubble(Tag& tag, int x, int bottom, int fontHeight)
@@ -576,35 +678,66 @@ void mwmp::NameTags::drawBubble(Tag& tag, int x, int bottom, int fontHeight)
         return;
     }
 
-    std::string caption;
+    std::string captions;
     float timeLeft = 0.f;
     for (const Message& message : tag.mMessages)
     {
-        if (!caption.empty())
-            caption += '\n';
-        caption += message.mCaption;
+        captions += message.mCaption + '\n';
         timeLeft = std::max(timeLeft, message.mTimeLeft);
     }
 
-    if (caption != bubble.mCaption || fontHeight != bubble.mFontHeight)
+    if (captions != bubble.mCaptions || fontHeight != bubble.mFontHeight)
     {
-        bubble.mCaption = caption;
+        bubble.mCaptions = captions;
         bubble.mFontHeight = fontHeight;
 
         // Wrap at the widest size first, then shrink the box to the longest line
-        bubble.mText->setFontHeight(fontHeight);
-        bubble.mText->setSize(fontHeight * 16, 1024);
-        bubble.mText->setCaption(caption);
-        int width = 0;
-        for (const MyGUI::LineInfo& line : bubble.mText->getSubWidgetText()->castType<MyGUI::EditText>()->getLineInfo())
-            width = std::max(width, line.width);
-        const MyGUI::IntSize size(width + 4, bubble.mText->getTextSize().height + 2);
-        bubble.mText->setSize(size);
-        bubble.mRoot->setSize(size.width + 2 * sBubblePadding, size.height + 2 * sBubblePadding);
+        int width = sTailWidth;
+        for (size_t i = 0; i < bubble.mTexts.size(); ++i)
+        {
+            MyGUI::EditBox* text = bubble.mTexts[i];
+            text->setVisible(i < tag.mMessages.size());
+            if (i >= tag.mMessages.size())
+                continue;
+            text->setFontHeight(fontHeight);
+            text->setSize(fontHeight * 16, 1024);
+            text->setCaption(tag.mMessages[i].mCaption);
+            for (const MyGUI::LineInfo& line : text->getSubWidgetText()->castType<MyGUI::EditText>()->getLineInfo())
+                width = std::max(width, line.width + 4);
+        }
+
+        int top = sBubblePadding;
+        for (size_t i = 0; i < bubble.mTexts.size(); ++i)
+        {
+            const bool isUsed = i < tag.mMessages.size();
+            if (i > 0)
+            {
+                bubble.mDividers[i - 1]->setVisible(isUsed);
+                if (isUsed)
+                {
+                    bubble.mDividers[i - 1]->setCoord(sBubblePadding, top + sDividerHeight / 2 - 1, width, 10);
+                    top += sDividerHeight;
+                }
+            }
+            if (isUsed)
+            {
+                const int height = bubble.mTexts[i]->getTextSize().height + 2;
+                bubble.mTexts[i]->setCoord(sBubblePadding, top, width, height);
+                top += height;
+            }
+        }
+
+        const MyGUI::IntSize size(width + 2 * sBubblePadding, top + sBubblePadding);
+        bubble.mRoot->setSize(size.width, size.height + sTailHeight - sTailOverlap);
+        bubble.mBox->setSize(size);
+        bubble.mTail->setPosition((size.width - sTailWidth) / 2, size.height - sTailOverlap);
     }
 
-    bubble.mRoot->setPosition(x - bubble.mRoot->getWidth() / 2, std::max(4, bottom - bubble.mRoot->getHeight()));
+    const MyGUI::IntPoint position(x - bubble.mRoot->getWidth() / 2, std::max(4, bottom - bubble.mRoot->getHeight()));
+    bubble.mRoot->setPosition(position);
     bubble.mRoot->setAlpha(tag.mAlpha * std::min(1.f, timeLeft / sMessageFadeTime));
     if (!bubble.mRoot->getVisible())
         bubble.mRoot->setVisible(true);
+    mTaken.emplace_back(position.left, position.top, position.left + bubble.mRoot->getWidth(),
+        position.top + bubble.mRoot->getHeight());
 }

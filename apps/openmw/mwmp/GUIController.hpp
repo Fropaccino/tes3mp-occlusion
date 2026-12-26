@@ -22,6 +22,11 @@ namespace MWGui
     class MapWindow;
 }
 
+namespace MWWorld
+{
+    class Ptr;
+}
+
 namespace mwmp
 {
     class GUIDialogList;
@@ -70,6 +75,8 @@ namespace mwmp
 
         /// Something a player nearby said, for the bubble above their head
         void showChatBubble(const std::string& speaker, const std::string& text, int colour);
+        /// Is there a name tag above this actor's head?
+        bool hasNameTag(const MWWorld::Ptr& ptr) const;
 
         void processCustomMessageBoxInput(int pressedButton);
 
