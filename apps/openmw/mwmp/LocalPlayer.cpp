@@ -85,6 +85,8 @@ LocalPlayer::LocalPlayer()
     avoidSendingInventoryPackets = false;
     isReceivingQuickKeys = false;
     isPlayingAnimation = false;
+    isEmoting = false;
+    leftFirstPersonToEmote = false;
     diedSinceArrestAttempt = false;
 }
 
@@ -117,6 +119,7 @@ void LocalPlayer::update()
         updateCell();
         updatePosition();
         updateAnimFlags();
+        updateEmote();
         updateAttackOrCast();
         updateEquipment();
         updateStatsDynamic();
@@ -1957,10 +1960,79 @@ void LocalPlayer::storeLastEnchantmentQuantity(unsigned int quantity)
 
 void LocalPlayer::playAnimation()
 {
-    MWBase::Environment::get().getMechanicsManager()->playAnimationGroup(getPlayerPtr(),
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    MWWorld::Ptr ptrPlayer = getPlayerPtr();
+
+    // Our own emotes only exist for the third person body, so show that for as long as they play
+    const bool isOwnEmote = animation.groupname.compare(0, 2, "mt") == 0;
+    if (isOwnEmote && world->isFirstPerson())
+    {
+        world->togglePOV(true);
+        leftFirstPersonToEmote = true;
+    }
+
+    MWBase::Environment::get().getMechanicsManager()->playAnimationGroup(ptrPlayer,
         animation.groupname, animation.mode, animation.count, animation.persist);
 
-    isPlayingAnimation = true;
+    // They also never move the player, unlike some of the game's animations (see updatePosition)
+    isPlayingAnimation = !isOwnEmote;
+
+    if (isOwnEmote)
+    {
+        isEmoting = true;
+        previousEmoteGroup = emoteGroup;
+        emoteGroup = animation.groupname;
+        emotePosition = ptrPlayer.getRefData().getPosition();
+    }
+}
+
+void LocalPlayer::updateEmote()
+{
+    if (!isEmoting && !leftFirstPersonToEmote)
+        return;
+
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    MWBase::MechanicsManager* mechanics = MWBase::Environment::get().getMechanicsManager();
+    MWWorld::Ptr ptrPlayer = getPlayerPtr();
+
+    static const float maxDistance = 5.f;
+    const ESM::Position& now = ptrPlayer.getRefData().getPosition();
+    // Someone who carries too much can press the keys, but stays where they are
+    const MWWorld::Class& playerClass = ptrPlayer.getClass();
+    const bool isWalking = (direction.pos[0] != 0 || direction.pos[1] != 0)
+        && playerClass.getEncumbrance(ptrPlayer) <= playerClass.getCapacity(ptrPlayer);
+    const bool hasMoved = isWalking || (now.asVec3() - emotePosition.asVec3()).length() > maxDistance
+        || ptrPlayer.getClass().getCreatureStats(ptrPlayer).isDead();
+
+    if (isEmoting)
+    {
+        // The server asks for "idle" to get up again, which comes after the end of the emote
+        const bool isHeld = animation.groupname.compare(0, 2, "mt") == 0 && animation.count > 1000;
+
+        if (hasMoved)
+            isEmoting = false;
+        // The player looked through their own eyes for a moment. The other view starts a new body, which has to sit again.
+        else if (world->isFirstPerson())
+        {
+            leftFirstPersonToEmote = false;
+            isEmoting = isHeld;
+        }
+        else if (!mechanics->checkAnimationPlaying(ptrPlayer, emoteGroup)
+            && !mechanics->checkAnimationPlaying(ptrPlayer, previousEmoteGroup))
+        {
+            if (isHeld)
+                mechanics->playAnimationGroup(ptrPlayer, animation.groupname, 2, animation.count, false);
+            else
+                isEmoting = false;
+        }
+    }
+
+    if (!isEmoting && leftFirstPersonToEmote)
+    {
+        leftFirstPersonToEmote = false;
+        if (!world->isFirstPerson())
+            world->togglePOV();
+    }
 }
 
 void LocalPlayer::playSpeech()

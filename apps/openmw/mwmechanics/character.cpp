@@ -2814,6 +2814,23 @@ bool CharacterController::playGroup(const std::string &groupname, int mode, int 
     else
     {
         mAnimQueue.resize(1);
+
+        /*
+            Start of tes3mp addition
+
+            Our own emotes hold a pose in a loop of several seconds. Don't wait for the end of it: get up right away.
+        */
+        const std::string front = mAnimQueue.front().mGroup;
+        const float loopStop = mAnimation->getTextKeyTime(front + ": loop stop");
+        if (front.compare(0, 2, "mt") == 0 && front != groupname && loopStop >= 0 && mAnimation->getCurrentTime(front) < loopStop)
+        {
+            mAnimation->disable(front);
+            mAnimation->play(front, Priority_Default, MWRender::Animation::BlendMask_All, false, 1.0f,
+                             "loop stop", "stop", 0.0f, 0, false);
+        }
+        /*
+            End of tes3mp addition
+        */
     }
 
     // "PlayGroup idle" is a special case, used to remove to stop scripted animations playing

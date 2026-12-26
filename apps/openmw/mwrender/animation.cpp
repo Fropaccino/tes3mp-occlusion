@@ -742,6 +742,16 @@ namespace MWRender
         static const bool useAdditionalSources = Settings::Manager::getBool ("use additional anim sources", "Game");
         if (useAdditionalSources)
             loadAllAnimationsInFolder(kfname, baseModel);
+        /*
+            Start of tes3mp addition
+
+            Our own emotes come with the game and don't depend on that setting
+        */
+        else if (kfname.compare(6, std::string::npos, "/xbase_anim.kf") == 0 || kfname.compare(6, std::string::npos, "/xbase_animkna.kf") == 0)
+            addSingleAnimSource("animations/" + kfname.substr(7, kfname.size() - 10) + "/mt_emotes.kf", baseModel);
+        /*
+            End of tes3mp addition
+        */
     }
 
     void Animation::addSingleAnimSource(const std::string &kfname, const std::string& baseModel)

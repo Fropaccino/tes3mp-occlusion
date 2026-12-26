@@ -27,7 +27,7 @@ namespace
 {
     const std::string sEmotesRecord = "mt_emotes";
     // What this build can show: 1 = popups, the wheel and searchable lists, 2 = also menus with icons (MenuContents.hpp),
-    // 3 = also everything of build 14, such as the spell effects of party members
+    // 3 = also build 14: spell effects of party members, our own emotes, trading and inspecting players
     const std::string sFeatures = "3";
     const size_t sMaxEmotes = 12;
     const float sCheckInterval = 0.5f;
@@ -40,8 +40,9 @@ namespace
     const int sSlotHeight = 32;
     const int sCenterWidth = 230;
     const int sCenterHeight = 46;
-    const float sRadiusX = 230.f;
-    const float sRadiusY = 140.f;
+    // Wide enough for 12 boxes that don't touch each other
+    const float sRadiusX = 315.f;
+    const float sRadiusY = 155.f;
 
     const MyGUI::Colour sNormalColour(0.79f, 0.65f, 0.38f);
     const MyGUI::Colour sSelectedColour(1.f, 0.95f, 0.75f);
