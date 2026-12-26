@@ -22,6 +22,8 @@ namespace mwmp
 
         explicit LoadingArt(const VFS::Manager* vfs);
 
+        bool hasPictures() const { return !mPictures.mCards.empty(); }
+
         /// Empty if there are none
         std::string nextPicture() { return next(mPictures); }
         std::string nextTip() { return next(mTips); }

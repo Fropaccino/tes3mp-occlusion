@@ -4,7 +4,8 @@
     <!-- The entire screen -->
     <Widget type="Widget" layer="LoadingScreen" position="0 0 300 300" name="_Main" align="Stretch">
 
-        <!-- Start of tes3mp addition: a tip above the loading bar -->
+        <!-- Start of tes3mp addition: the server's logo, and a tip above the loading bar -->
+        <Widget type="ImageBox" skin="ImageBox" position="0 0 0 0" name="Logo"/>
         <Widget type="Widget" skin="HUD_Box_NoTransp" position="0 0 300 48" name="TipBox">
             <Widget type="TextBox" skin="SandText" position="14 14 260 18" name="TipText">
                 <Property key="TextAlign" value="HCenter Top"/>

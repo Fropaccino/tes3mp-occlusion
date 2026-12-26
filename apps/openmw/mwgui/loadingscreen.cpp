@@ -70,6 +70,10 @@ namespace MWGui
         getWidget(mLoadingText, "LoadingText");
         getWidget(mProgressBar, "ProgressBar");
         getWidget(mLoadingBox, "LoadingBox");
+        getWidget(mLogo, "Logo");
+        mLogo->setVisible(false);
+        if (resourceSystem->getVFS()->exists(mwmp::LoadingArt::sLogo))
+            mLogo->setImageTexture(mwmp::LoadingArt::sLogo);
         getWidget(mTipBox, "TipBox");
         getWidget(mTipText, "TipText");
         mTipBox->setVisible(false);
@@ -162,6 +166,16 @@ namespace MWGui
         placeTip();
     }
 
+    void LoadingScreen::showLogo()
+    {
+        if (mArt.hasPictures())
+        {
+            const int width = std::min(mMainWidget->getWidth() * 2 / 5, 1024);
+            mLogo->setCoord((mMainWidget->getWidth() - width) / 2, mMainWidget->getHeight() / 30, width, width / 4);
+            mLogo->setVisible(true);
+        }
+    }
+
     void LoadingScreen::placeTip()
     {
         mTipBox->setPosition((mMainWidget->getWidth() - mTipBox->getWidth()) / 2,
@@ -241,6 +255,7 @@ namespace MWGui
         mVisible = visible;
         mLoadingBox->setVisible(mVisible);
         mTipBox->setVisible(false);
+        mLogo->setVisible(false);
         setVisible(true);
 
         if (!mVisible)
@@ -260,6 +275,7 @@ namespace MWGui
                 mBackgroundImage->setVisible(true);
                 mSceneImage->setVisible(false);
                 mTipBox->setVisible(!mTipText->getCaption().empty());
+                showLogo();
             }
             else
                 changeWallpaper();
@@ -319,6 +335,7 @@ namespace MWGui
         {
             mBackgroundImage->setVisible(true);
             mBackgroundImage->setCoveringImage(picture, mwmp::LoadingArt::sPictureAspect);
+            showLogo();
         }
         else if (!mSplashScreens.empty())
         /*

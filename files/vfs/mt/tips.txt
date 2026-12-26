@@ -1,0 +1,21 @@
+Press H for your party, titles, achievements, emotes and more.
+Hold B for the emote wheel, move the mouse to an emote and let go.
+Press G to show your party what you're looking at: a place, an enemy or a thing.
+Press Use on another player to trade, start a duel or invite them to your party.
+Quests are your own. Everyone can do every quest, alone or in a party.
+Type /claim, then open a chest within 15 seconds. It's yours, and it never resets.
+Someone went down? Press Use on them to help them back up.
+Down with nobody around? Type /respawn to wake up at the nearest temple.
+Only players near you hear your voice. Your range key switches between whisper, normal and shout.
+Use /w to whisper and /shout to be heard from farther away.
+Type /p and a message to talk to your party, wherever they are.
+Use /ooc to talk to the whole server out of character. Discord sees it too.
+When a party member takes a silt strider or a boat next to you, you can come along.
+Dungeons and the wilds fill up again a while after everyone leaves.
+Each artifact can be looted once per character.
+Stuck in a wall or a hole? Type /unstuck.
+Type /report and what happened to tell the staff about a problem.
+Type /titles to pick a title to wear above your name.
+Type /background to choose where your character comes from. You can only do this once.
+Your party's health, magicka and stamina are in the top right corner, with the spells on them.
+Type /help for every command.

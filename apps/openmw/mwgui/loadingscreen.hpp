@@ -107,8 +107,10 @@ namespace MWGui
         */
         void changeTip();
         void placeTip();
+        void showLogo();
 
         mwmp::LoadingArt mArt;
+        MyGUI::ImageBox* mLogo;
         MyGUI::Widget* mTipBox;
         MyGUI::TextBox* mTipText;
         bool mWallpaperShown = false;

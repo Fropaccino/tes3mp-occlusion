@@ -16,3 +16,20 @@ set(TEXTURE_FILES
 )
 
 copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} ${DDIRRELATIVE} "${TEXTURE_FILES}")
+
+# The server's own pictures and tips for the loading screen and the menu
+set(MT_FILES
+    mt/logo.png
+    mt/loading_aldruhn.jpg
+    mt/loading_balmora.jpg
+    mt/loading_ebonheart.jpg
+    mt/loading_ghostgate.jpg
+    mt/loading_party.jpg
+    mt/loading_sadrith_mora.jpg
+    mt/loading_seyda_neen.jpg
+    mt/loading_tel_fyr.jpg
+    mt/loading_vivec.jpg
+    mt/tips.txt
+)
+
+copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} resources/vfs/mt "${MT_FILES}")
