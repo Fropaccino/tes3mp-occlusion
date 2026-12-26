@@ -89,6 +89,9 @@ void DedicatedPlayer::update(float dt)
         move(dt);
         setAnimFlags();
     }
+    // Even movement works at any framerate
+    else if (smoother.isActive())
+        move(dt);
 
     MWMechanics::CreatureStats *ptrCreatureStats = &ptr.getClass().getCreatureStats(ptr);
 
