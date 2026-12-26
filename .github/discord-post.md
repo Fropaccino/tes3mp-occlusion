@@ -1,10 +1,10 @@
-**Game build 9: TES3MP 0.8.1 + occlusion culling**
+**Game build 10: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles and party bars only show with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 9:** when you're in a party, you see everyone's health, magicka and stamina in the top right corner, no matter how far apart you are. Turning off the HUD (F11) hides the bars. Titles above heads now have their own colors.
+**New in build 10:** summoned creatures reliably help you in fights again, and no longer attack a friend who hit you by accident. Other players no longer fall down on your screen when they run out of stamina.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
