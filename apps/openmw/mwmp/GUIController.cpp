@@ -161,6 +161,7 @@ void mwmp::GUIController::showInputBox(const BasePlayer::GUIMessageBox &guiMessa
     mInputBoxId = guiMessageBox.id;
     mInputBoxType = guiMessageBox.type;
     mInputBox->setEditPassword(guiMessageBox.type == BasePlayer::GUIMessageBox::PasswordDialog);
+    mInputBox->setCanBeEmpty(guiMessageBox.type != BasePlayer::GUIMessageBox::PasswordDialog);
 
     mInputBox->setTextLabel(guiMessageBox.label);
     mInputBox->setTextNote(guiMessageBox.note);

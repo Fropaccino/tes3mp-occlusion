@@ -10,7 +10,7 @@
 namespace mwmp
 {
     TextInputDialog::TextInputDialog()
-            : MWGui::WindowModal("tes3mp_text_input.layout")
+            : MWGui::WindowModal("tes3mp_text_input.layout"), mCanBeEmpty(false)
     {
         // Centre dialog
         center();
@@ -42,6 +42,11 @@ namespace mwmp
         mTextEdit->setEditPassword(value);
     }
 
+    void TextInputDialog::setCanBeEmpty(bool value)
+    {
+        mCanBeEmpty = value;
+    }
+
     void TextInputDialog::setTextLabel(const std::string &label)
     {
         setText("LabelT", label);
@@ -61,6 +66,12 @@ namespace mwmp
 
     bool TextInputDialog::exit()
     {
+        // Escape is the same as leaving it empty; the window is removed by whoever gets the answer
+        if (mCanBeEmpty)
+        {
+            mTextEdit->setCaption("");
+            eventDone(this);
+        }
         return false;
     }
 
@@ -68,7 +79,7 @@ namespace mwmp
 
     void TextInputDialog::onOkClicked(MyGUI::Widget *_sender)
     {
-        if (mTextEdit->getCaption() == "")
+        if (mTextEdit->getCaption() == "" && !mCanBeEmpty)
         {
             //MWBase::Environment::get().getWindowManager()->messageBox ("#{sNotifyMessage37}");
             MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mTextEdit);

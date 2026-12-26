@@ -23,6 +23,8 @@ namespace mwmp
         void setTextNote(const std::string &note);
 
         void setEditPassword(bool value);
+        /// Lets OK answer with nothing typed, and Escape do the same
+        void setCanBeEmpty(bool value);
 
         virtual void onOpen();
         virtual bool exit();
@@ -38,6 +40,7 @@ namespace mwmp
 
     private:
         MyGUI::EditBox *mTextEdit;
+        bool mCanBeEmpty;
     };
 }
 
