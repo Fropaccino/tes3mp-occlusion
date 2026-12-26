@@ -34,6 +34,38 @@ set(MT_FILES
 
 copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} resources/vfs/mt "${MT_FILES}")
 
+# The pictures on the emote wheel, made by files/emotes/icons.py
+set(EMOTE_ICON_FILES
+    mt/emotes/idle2.png
+    mt/emotes/idle3.png
+    mt/emotes/idle4.png
+    mt/emotes/idle5.png
+    mt/emotes/idle6.png
+    mt/emotes/idle7.png
+    mt/emotes/idle8.png
+    mt/emotes/idle9.png
+    mt/emotes/mtarms.png
+    mt/emotes/mtbow.png
+    mt/emotes/mtchair.png
+    mt/emotes/mtcheer.png
+    mt/emotes/mtclap.png
+    mt/emotes/mtdance.png
+    mt/emotes/mtfacepalm.png
+    mt/emotes/mtkneel.png
+    mt/emotes/mtlaugh.png
+    mt/emotes/mtlie.png
+    mt/emotes/mtpoint.png
+    mt/emotes/mtpray.png
+    mt/emotes/mtpushups.png
+    mt/emotes/mtrelax.png
+    mt/emotes/mtsalute.png
+    mt/emotes/mtshrug.png
+    mt/emotes/mtsit.png
+    mt/emotes/mtwave.png
+)
+
+copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} resources/vfs/mt/emotes "${EMOTE_ICON_FILES}")
+
 # Our own emotes, made by files/emotes/export.py
 copy_resource_file("${SDIR}/animations/xbase_anim/mt_emotes.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_anim/mt_emotes.kf")
 copy_resource_file("${SDIR}/animations/xbase_animkna/mt_emotes.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_animkna/mt_emotes.kf")

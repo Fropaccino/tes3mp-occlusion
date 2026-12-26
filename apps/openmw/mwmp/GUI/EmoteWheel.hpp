@@ -1,30 +1,43 @@
 #ifndef OPENMW_MWMP_EMOTEWHEEL_HPP
 #define OPENMW_MWMP_EMOTEWHEEL_HPP
 
+#include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace MyGUI
 {
+    class ImageBox;
     class TextBox;
     class Widget;
 }
 
+namespace osgMyGUI
+{
+    class OSGTexture;
+}
+
 namespace mwmp
 {
-    /// The emotes in a circle for as long as the key is held: move the mouse towards one and let go to play it.
-    /// Letting go in the middle, a right click or opening a menu cancels.
+    /// The emotes in a wheel with two rings for as long as the key is held: move the mouse to one and let go to play
+    /// it. Letting go in the middle, a right click or opening a menu cancels.
     ///
-    /// The server sends the names as a miscellaneous item record "mt_emotes", one per line in its name. The client
-    /// confirms it once with a GUI answer with the id 77720, which also tells the server that this client has
-    /// the wheel, popups and game data lists. The picked emote goes back as the id 77721 with its number, from 1.
-    /// The server plays it.
+    /// The server sends the emotes as a miscellaneous item record "mt_emotes", one per line in its name. A line is
+    /// "<ring>|<icon>|<short name>|<name>": ring 1 is the inner one and 2 the outer one, the icon is a picture in
+    /// resources/vfs/mt/emotes, the short name goes under it and the name in the middle of the wheel. A line without
+    /// "|" is just a name in the outer ring, which is what servers send before they know what this client can do.
+    ///
+    /// The client confirms the first record with a GUI answer with the id 77720, which also tells the server that this
+    /// client has the wheel, popups and game data lists. The picked emote goes back as the id 77721 with the number of
+    /// its line, from 1. The server plays it.
     class EmoteWheel
     {
     public:
         static const int sHelloId = 77720;
         static const int sEmoteId = 77721;
 
+        EmoteWheel();
         ~EmoteWheel();
 
         void update(float dt);
@@ -38,10 +51,15 @@ namespace mwmp
         void cancel() { close(); }
 
     private:
-        struct Slot
+        struct Emote
         {
-            MyGUI::Widget* mRoot;
-            MyGUI::TextBox* mName;
+            int mRing;                      // 0 = inner, 1 = outer
+            int mSlot;                      // place in its ring, clockwise from the top
+            std::string mIcon;
+            std::string mLabel;
+            std::string mName;
+            MyGUI::ImageBox* mImage;
+            MyGUI::TextBox* mText;
         };
 
         void readEmotes();
@@ -49,11 +67,16 @@ namespace mwmp
         void close();
         void createWidgets();
         void destroyWidgets();
-        void select(int slot);
+        void drawWheel();
+        void drawHighlight();
+        void select(int emote);
         void layout();
+        void placeEmote(const Emote& emote, bool isSelected);
+        int findEmote(float x, float y) const;
 
         std::string mText;                  // the record as last read
-        std::vector<std::string> mEmotes;
+        std::vector<Emote> mEmotes;
+        std::array<int, 2> mSlotCounts{{0, 0}};
         float mTimeToCheck = 0.f;
 
         bool mKeyHeld = false;
@@ -62,9 +85,19 @@ namespace mwmp
         float mPointerY = 0.f;
         int mSelected = -1;
 
-        MyGUI::Widget* mCenter = nullptr;
-        MyGUI::TextBox* mCenterText = nullptr;
-        std::vector<Slot> mSlots;
+        float mSize = 0.f;                  // 1 = full size, less on low resolutions
+        float mPixels = 0.f;                // screen pixels per pixel of the interface
+
+        MyGUI::Widget* mRoot = nullptr;
+        MyGUI::ImageBox* mWheel = nullptr;
+        MyGUI::ImageBox* mHighlight = nullptr;
+        MyGUI::ImageBox* mPointer = nullptr;
+        MyGUI::ImageBox* mCenterIcon = nullptr;
+        MyGUI::TextBox* mCenterName = nullptr;
+        MyGUI::TextBox* mCenterHint = nullptr;
+        std::unique_ptr<osgMyGUI::OSGTexture> mWheelTexture;
+        std::unique_ptr<osgMyGUI::OSGTexture> mHighlightTexture;
+        std::unique_ptr<osgMyGUI::OSGTexture> mPointerTexture;
     };
 }
 
