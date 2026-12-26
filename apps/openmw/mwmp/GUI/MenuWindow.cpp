@@ -472,6 +472,8 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
     const RowLayout& layout = mRowLayouts[shown.mIndex];
     const int number = static_cast<int>(&shown - mShownRows.data());
     const int width = mRowView->getWidth();
+    const bool isSelected = number == mSelected && row.mCanPick;
+    const bool isDim = row.mIsDim && !isSelected;   // dark text is hard to read on the highlight
 
     widgets.mRoot->setUserData(number);
     widgets.mRoot->setCoord(0, shown.mTop - mScroll, width, layout.mHeight);
@@ -479,11 +481,11 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
 
     widgets.mHighlight->setCoord(0, 0, width, layout.mHeight);
     widgets.mHighlight->setAlpha(sSelectedAlpha);
-    widgets.mHighlight->setVisible(number == mSelected && row.mCanPick);
+    widgets.mHighlight->setVisible(isSelected);
 
     setIcon(widgets.mIcon, row.mIcon);
     widgets.mIcon->setCoord(sRowSidePadding, (layout.mHeight - sRowIconSize) / 2, sRowIconSize, sRowIconSize);
-    widgets.mIcon->setAlpha(row.mIsDim ? sDimIconAlpha : 1.f);
+    widgets.mIcon->setAlpha(isDim ? sDimIconAlpha : 1.f);
 
     const bool hasRight = !row.mRight.empty() || row.mProgress >= 0;
     const int left = row.mIcon.empty() ? sRowSidePadding : 2 * sRowSidePadding + sRowIconSize;
@@ -493,11 +495,11 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
 
     widgets.mName->setCaption(row.mName);
     widgets.mName->setCoord(left, textTop, textWidth, layout.mNameHeight);
-    widgets.mName->setTextColour(row.mIsDim ? sDimColour : row.mDescription.empty() ? sNormalColour : sNameColour);
+    widgets.mName->setTextColour(isDim ? sDimColour : row.mDescription.empty() ? sNormalColour : sNameColour);
     widgets.mDescription->setVisible(descriptionHeight > 0);
     widgets.mDescription->setCaption(row.mDescription);
     widgets.mDescription->setCoord(left, textTop + layout.mNameHeight, textWidth, descriptionHeight);
-    widgets.mDescription->setTextColour(row.mIsDim ? sDimColour : sDescriptionColour);
+    widgets.mDescription->setTextColour(isDim ? sDimColour : sDescriptionColour);
 
     const int rightHeight = (row.mRight.empty() ? 0 : sLineHeight) + (row.mProgress < 0 ? 0 : sRowBarHeight);
     const int rightTop = (layout.mHeight - rightHeight) / 2;
@@ -505,7 +507,7 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
     widgets.mRight->setVisible(!row.mRight.empty());
     widgets.mRight->setCaption(row.mRight);
     widgets.mRight->setCoord(rightLeft, rightTop, sRightWidth, sLineHeight);
-    widgets.mRight->setTextColour(row.mIsDim ? sDimColour : sDescriptionColour);
+    widgets.mRight->setTextColour(isDim ? sDimColour : sDescriptionColour);
     setProgress(widgets.mProgress, row.mProgress);
     widgets.mProgress->setCoord(rightLeft, rightTop + rightHeight - sRowBarHeight, sRightWidth, sRowBarHeight);
 }
