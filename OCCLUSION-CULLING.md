@@ -59,6 +59,15 @@ To turn them off for good or change the distance, add this to `settings.cfg`:
     enabled = false
     max distance = 3000
 
+## Party markers and pings (build 11)
+
+Party members have a marker in the world with their name and distance, also behind walls and far away. The party
+ping key (G, "Party Ping" in Options > Controls) marks what's in the middle of the screen for the party. The server
+sends both as the records `mt_partypos` and `mt_ping`. To turn it off:
+
+    [Party Markers]
+    enabled = false
+
 ## Party bars (build 9)
 
 The health, magicka and fatigue of the other members of your party are shown in
