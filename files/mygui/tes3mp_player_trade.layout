@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- Trading with another player (PlayerTradeWindow.cpp) -->
+<MyGUI type="Layout">
+    <Widget type="Window" skin="MW_Window" layer="Windows" position="0 0 660 560" name="_Main">
+        <Property key="Visible" value="false"/>
+
+        <!-- Both offers -->
+        <Widget type="TextBox" skin="SandBrightText" position="6 4 308 20" align="Left Top">
+            <Property key="Caption" value="You give"/>
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="330 4 308 20" align="Left Top" name="TheirsTitle">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="ItemView" skin="MW_ItemView" position="4 28 312 150" align="Left Top" name="MineView"/>
+        <Widget type="ItemView" skin="MW_ItemView" position="328 28 312 150" align="Left Top" name="TheirsView"/>
+        <Widget type="TextBox" skin="SandText" position="6 182 308 18" align="Left Top" name="MineSummary">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="330 182 308 18" align="Left Top" name="TheirsSummary">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="6 200 308 18" align="Left Top" name="MineState">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="330 200 308 18" align="Left Top" name="TheirsState">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+
+        <!-- The player's own things -->
+        <Widget type="HBox" position="4 228 636 28" align="Left Top HStretch">
+            <Widget type="AutoSizedButton" skin="MW_Button" name="AllButton">
+                <Property key="Caption" value="#{sAllTab}"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="WeaponButton">
+                <Property key="Caption" value="#{sWeaponTab}"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="ApparelButton">
+                <Property key="Caption" value="#{sApparelTab}"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="MagicButton">
+                <Property key="Caption" value="#{sMagicTab}"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="MiscButton">
+                <Property key="Caption" value="#{sMiscTab}"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="EditBox" skin="MW_TextBoxEditWithBorder" position="0 0 0 23" name="FilterEdit">
+                <UserString key="HStretch" value="true"/>
+                <UserString key="AcceptTab" value="true"/>
+            </Widget>
+        </Widget>
+        <Widget type="ItemView" skin="MW_ItemView" position="4 262 636 192" align="Stretch" name="Own"/>
+
+        <Widget type="TextBox" skin="SandText" position="6 460 632 20" align="Bottom HStretch" name="Note">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="HBox" position="4 490 636 28" align="Bottom HStretch">
+            <Widget type="AutoSizedButton" skin="MW_Button" name="GoldButton">
+                <Property key="Caption" value="Add gold"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="Spacer"/>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="AcceptButton">
+                <Property key="Caption" value="Accept"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="CancelButton">
+                <Property key="Caption" value="#{sCancel}"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+        </Widget>
+    </Widget>
+</MyGUI>

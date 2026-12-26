@@ -790,6 +790,47 @@ void LocalPlayer::addTopics()
     }
 }
 
+namespace
+{
+    /// The item in the player's inventory that is most like the one from the server, preferably not one they wear.
+    /// Empty when they don't have any with that ID.
+    MWWorld::Ptr findClosestItem(const MWWorld::Ptr& ptrPlayer, const mwmp::Item& item)
+    {
+        const float differentSoul = 1e9f;
+        const float full = 1e6f;
+        const float worn = 0.5f;
+        const auto getDifference = [&] (float first, float second)
+        {
+            return std::abs((first < 0.f ? full : first) - (second < 0.f ? full : second));
+        };
+
+        MWWorld::InventoryStore& store = ptrPlayer.getClass().getInventoryStore(ptrPlayer);
+        MWWorld::Ptr closest;
+        float smallestDifference = 0.f;
+        for (const MWWorld::Ptr& candidate : store)
+        {
+            const MWWorld::CellRef& cellRef = candidate.getCellRef();
+            if (candidate.getRefData().getCount() <= 0 || !Misc::StringUtils::ciEqual(cellRef.getRefId(), item.refId))
+                continue;
+
+            float difference = getDifference(cellRef.getEnchantmentCharge(), item.enchantmentCharge);
+            // Lights use this for the time they have left, which the server doesn't follow
+            if (candidate.getClass().hasItemHealth(candidate))
+                difference += getDifference(static_cast<float>(cellRef.getCharge()), static_cast<float>(item.charge));
+            if (!Misc::StringUtils::ciEqual(cellRef.getSoul(), item.soul))
+                difference += differentSoul;
+            if (store.isEquipped(candidate))
+                difference += worn;
+            if (closest.isEmpty() || difference < smallestDifference)
+            {
+                closest = candidate;
+                smallestDifference = difference;
+            }
+        }
+        return closest;
+    }
+}
+
 void LocalPlayer::removeItems()
 {
     MWWorld::Ptr ptrPlayer = getPlayerPtr();
@@ -797,7 +838,19 @@ void LocalPlayer::removeItems()
 
     for (const auto &item : inventoryChanges.items)
     {
-        ptrStore.remove(item.refId, item.count, ptrPlayer);
+        // The server can mean one of several with the same ID: a filled soul gem and an empty one, or a worn
+        // sword and a new one
+        int left = item.count;
+        while (left > 0)
+        {
+            const MWWorld::Ptr closest = findClosestItem(ptrPlayer, item);
+            if (closest.isEmpty())
+                break;
+            const int removed = ptrStore.remove(closest, left, ptrPlayer);
+            if (removed <= 0)
+                break;
+            left -= removed;
+        }
 
         LOG_APPEND(TimedLog::LOG_INFO, "- Removing inventory item %s with count %i", item.refId.c_str(), item.count);
     }
