@@ -2,9 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <vector>
 
+#include <MyGUI_EditBox.h>
+#include <MyGUI_EditText.h>
 #include <MyGUI_Gui.h>
 #include <MyGUI_LayerManager.h>
+#include <MyGUI_ProgressBar.h>
 #include <MyGUI_RenderManager.h>
 #include <MyGUI_TextBox.h>
 #include <MyGUI_TextIterator.h>
@@ -18,6 +23,7 @@
 #include <components/settings/settings.hpp>
 
 #include "../../mwbase/environment.hpp"
+#include "../../mwbase/mechanicsmanager.hpp"
 #include "../../mwbase/windowmanager.hpp"
 #include "../../mwbase/world.hpp"
 
@@ -27,11 +33,13 @@
 #include "../../mwworld/esmstore.hpp"
 
 #include "../DedicatedPlayer.hpp"
+#include "../MechanicsHelper.hpp"
 #include "../PlayerList.hpp"
 
 namespace
 {
     const std::string sTitleRecordPrefix = "mt_tag_";
+    const std::string sDuelRecord = "mt_duel"; // its name is the player we're dueling, or empty
     const std::string sSpeakingSpell = "tesvoice_speaking"; // shows the voice chat icon above the head
 
     const float sCheckInterval = 0.15f;
@@ -41,21 +49,68 @@ namespace
     const int sMinFontHeight = 13;
     const int sMaxFontHeight = 22;
     const MyGUI::Colour sTitleColour(0.95f, 0.76f, 0.38f);
+
+    const size_t sMaxEnemies = 12;
+    const float sEnemyCheckInterval = 0.2f;
+    const float sTimeAfterDeath = 1.f;
+    const float sBarSpeed = 10.f;
+    const int sBarRange = 1000;
+    const int sBarHeight = 10;
+
+    const size_t sMaxMessages = 3;          // of one player at the same time
+    const size_t sMaxMessageLength = 200;   // in bytes
+    const float sMessageFadeTime = 0.4f;
+    const int sBubblePadding = 6;
+
+    float getMessageTime(const std::string& text)
+    {
+        return std::min(12.f, 4.f + 0.06f * text.size());
+    }
+
+    // Without cutting a UTF-8 character in half
+    std::string shorten(const std::string& text, size_t maxLength)
+    {
+        if (text.size() <= maxLength)
+            return text;
+        size_t length = maxLength;
+        while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xc0) == 0x80)
+            --length;
+        return text.substr(0, length) + "...";
+    }
+
+    std::string withLevel(const std::string& name, const MWMechanics::CreatureStats& stats)
+    {
+        return name + " (level " + std::to_string(stats.getLevel()) + ")";
+    }
+
+    float getDistance(const MWWorld::Ptr& ptr, const osg::Camera& camera)
+    {
+        const osg::Vec3d position(ptr.getRefData().getBaseNode()->getPosition());
+        return static_cast<float>((position * camera.getViewMatrix()).length());
+    }
+
+    // Not where fog hides them
+    float limitRange(float range)
+    {
+        return std::min(range, 0.7f * Settings::Manager::getFloat("viewing distance", "Camera"));
+    }
 }
 
 mwmp::NameTags::NameTags()
-    : mEnabled(Settings::Manager::getBool("enabled", "Name Tags"))
+    : mNamesEnabled(Settings::Manager::getBool("enabled", "Name Tags"))
     , mMaxDistance(std::max(1.f, Settings::Manager::getFloat("max distance", "Name Tags")))
+    , mBubblesEnabled(Settings::Manager::getBool("enabled", "Chat Bubbles"))
+    , mBarsEnabled(Settings::Manager::getBool("enabled", "Health Bars"))
+    , mMaxBarDistance(std::max(1.f, Settings::Manager::getFloat("max distance", "Health Bars")))
 {
 }
 
 mwmp::NameTags::~NameTags()
 {
     for (auto& entry : mTags)
-    {
-        destroy(entry.second.mName);
-        destroy(entry.second.mTitle);
-    }
+        destroy(entry.second);
+    for (auto& entry : mEnemies)
+        destroy(entry.second);
 }
 
 void mwmp::NameTags::create(Line& line, bool isTitle)
@@ -111,15 +166,91 @@ void mwmp::NameTags::destroy(Line& line)
     }
 }
 
+void mwmp::NameTags::create(Tag& tag)
+{
+    create(tag.mName, false);
+    create(tag.mTitle, true);
+
+    const std::string layer = tag.mName.mBoxes.back()->getLayer()->getName();
+    tag.mBar = MyGUI::Gui::getInstance().createWidget<MyGUI::ProgressBar>("MW_EnergyBar_Red",
+        MyGUI::IntCoord(0, 0, 100, sBarHeight), MyGUI::Align::Default, layer);
+    tag.mBar->setNeedMouseFocus(false);
+    tag.mBar->setProgressRange(sBarRange);
+    tag.mBar->setVisible(false);
+
+    Bubble& bubble = tag.mBubble;
+    bubble.mRoot = MyGUI::Gui::getInstance().createWidget<MyGUI::Widget>("HUD_Box",
+        MyGUI::IntCoord(0, 0, 64, 32), MyGUI::Align::Default, layer);
+    bubble.mRoot->setNeedMouseFocus(false);
+    bubble.mRoot->setVisible(false);
+    bubble.mText = bubble.mRoot->createWidget<MyGUI::EditBox>("SandText",
+        MyGUI::IntCoord(sBubblePadding, sBubblePadding, 32, 16), MyGUI::Align::Default);
+    bubble.mText->setNeedMouseFocus(false);
+    bubble.mText->setNeedKeyFocus(false);
+    bubble.mText->setEditStatic(true);
+    bubble.mText->setEditMultiLine(true);
+    bubble.mText->setEditWordWrap(true);
+    bubble.mText->setTextAlign(MyGUI::Align::HCenter | MyGUI::Align::Top);
+}
+
+void mwmp::NameTags::destroy(Tag& tag)
+{
+    destroy(tag.mName);
+    destroy(tag.mTitle);
+    if (tag.mBar)
+        MyGUI::Gui::getInstance().destroyWidget(tag.mBar);
+    if (tag.mBubble.mRoot)
+        MyGUI::Gui::getInstance().destroyWidget(tag.mBubble.mRoot);
+    tag.mBar = nullptr;
+    tag.mBubble = Bubble();
+}
+
 void mwmp::NameTags::hide(Tag& tag)
 {
     setVisible(tag.mName, false);
     setVisible(tag.mTitle, false);
+    if (tag.mBar && tag.mBar->getVisible())
+        tag.mBar->setVisible(false);
+    if (tag.mBubble.mRoot && tag.mBubble.mRoot->getVisible())
+        tag.mBubble.mRoot->setVisible(false);
+}
+
+void mwmp::NameTags::addMessage(const std::string& speaker, const std::string& text, int colour)
+{
+    if (!mBubblesEnabled || text.empty())
+        return;
+
+    PlayerList::forEach([&] (const RakNet::RakNetGUID& guid, DedicatedPlayer& player)
+    {
+        if (!Misc::StringUtils::ciEqual(player.npc.mName, speaker))
+            return;
+
+        char colourTag[8];
+        std::snprintf(colourTag, sizeof(colourTag), "#%06X", static_cast<unsigned int>(colour) & 0xffffff);
+
+        const std::string shortened = shorten(text, sMaxMessageLength);
+        Message message;
+        message.mCaption = colourTag + MyGUI::TextIterator::toTagsString(shortened).asUTF8();
+        message.mTimeLeft = getMessageTime(shortened);
+
+        std::deque<Message>& messages = mTags[guid].mMessages;
+        messages.push_back(message);
+        if (messages.size() > sMaxMessages)
+            messages.pop_front();
+    });
+}
+
+void mwmp::NameTags::updateMessages(Tag& tag, float dt)
+{
+    for (Message& message : tag.mMessages)
+        message.mTimeLeft -= dt;
+    tag.mMessages.erase(std::remove_if(tag.mMessages.begin(), tag.mMessages.end(),
+        [] (const Message& message) { return message.mTimeLeft <= 0.f; }), tag.mMessages.end());
 }
 
 void mwmp::NameTags::update(const osg::Camera& camera, float dt)
 {
-    if (!mEnabled)
+    if (!mNamesEnabled && !mBubblesEnabled && !mBarsEnabled)
         return;
 
     const bool hudEnabled = MWBase::Environment::get().getWindowManager()->isHudEnabled();
@@ -131,8 +262,9 @@ void mwmp::NameTags::update(const osg::Camera& camera, float dt)
     {
         Tag& tag = mTags[guid];
         tag.mSeen = true;
+        updateMessages(tag, dt);
         if (hudEnabled)
-            updateTag(tag, player, camera, dt);
+            updatePlayer(tag, player, camera, dt);
         else
             hide(tag);
     });
@@ -143,14 +275,23 @@ void mwmp::NameTags::update(const osg::Camera& camera, float dt)
             ++it;
         else
         {
-            destroy(it->second.mName);
-            destroy(it->second.mTitle);
+            destroy(it->second);
             it = mTags.erase(it);
         }
     }
+
+    if (!mBarsEnabled)
+        return;
+    if (hudEnabled)
+        updateEnemies(camera, dt);
+    else
+    {
+        for (auto& entry : mEnemies)
+            hide(entry.second);
+    }
 }
 
-void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Camera& camera, float dt)
+void mwmp::NameTags::updatePlayer(Tag& tag, DedicatedPlayer& player, const osg::Camera& camera, float dt)
 {
     MWBase::World* world = MWBase::Environment::get().getWorld();
     const MWWorld::Ptr ptr = player.getPtr();
@@ -167,14 +308,8 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
         return;
     }
 
-    const SceneUtil::PositionAttitudeTransform* baseNode = ptr.getRefData().getBaseNode();
-    osg::Vec3f position = baseNode->getPosition();
-
-    const osg::Matrixd& view = camera.getViewMatrix();
-    const float distance = static_cast<float>((osg::Vec3d(position) * view).length());
-
-    // Not where fog hides the player
-    const float range = std::min(mMaxDistance, 0.7f * Settings::Manager::getFloat("viewing distance", "Camera"));
+    const float distance = getDistance(ptr, camera);
+    const float range = limitRange(mMaxDistance);
 
     tag.mTimeToCheck -= dt;
     if (tag.mTimeToCheck <= 0.f)
@@ -182,24 +317,148 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
         tag.mTimeToCheck = sCheckInterval;
         tag.mInSight = distance < range && world->getLOS(world->getPlayerPtr(), ptr);
 
-        const ESM::Miscellaneous* title = world->getStore().get<ESM::Miscellaneous>().search(
-            sTitleRecordPrefix + Misc::StringUtils::lowerCase(player.npc.mName));
-        const std::string titleText = title ? title->mName : std::string();
+        const MWWorld::Store<ESM::Miscellaneous>& records = world->getStore().get<ESM::Miscellaneous>();
+
+        bool isFighting = false;
+        if (mBarsEnabled)
+        {
+            const ESM::Miscellaneous* duel = records.search(sDuelRecord);
+            isFighting = (duel && Misc::StringUtils::ciEqual(duel->mName, player.npc.mName))
+                || MechanicsHelper::arePlayersFighting(world->getPlayerPtr(), ptr);
+        }
+        if (isFighting && !tag.mFighting)
+            tag.mHealth = -1.f;
+        tag.mFighting = isFighting;
 
         if (!tag.mName.mBoxes.back())
-        {
-            create(tag.mName, false);
-            create(tag.mTitle, true);
-        }
-        setText(tag.mName, player.npc.mName);
-        setText(tag.mTitle, titleText);
+            create(tag);
+
+        // The health bar takes the place of the title
+        const ESM::Miscellaneous* title = mNamesEnabled && !isFighting
+            ? records.search(sTitleRecordPrefix + Misc::StringUtils::lowerCase(player.npc.mName)) : nullptr;
+        setText(tag.mTitle, title ? title->mName : std::string());
         setTitleColour(tag.mTitle, title ? title->mData.mValue : 0);
+
+        if (isFighting)
+            setText(tag.mName, withLevel(player.npc.mName, ptr.getClass().getCreatureStats(ptr)));
+        else
+            setText(tag.mName, mNamesEnabled ? player.npc.mName : std::string());
     }
+
+    draw(tag, ptr, camera, distance, range, dt);
+}
+
+void mwmp::NameTags::updateEnemies(const osg::Camera& camera, float dt)
+{
+    mTimeToEnemyCheck -= dt;
+    const bool shouldCheck = mTimeToEnemyCheck <= 0.f;
+    if (shouldCheck)
+        mTimeToEnemyCheck = sEnemyCheckInterval;
+    else if (mEnemies.empty())
+        return;
+
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    const MWWorld::Ptr player = world->getPlayerPtr();
+    const float range = limitRange(mMaxBarDistance);
+
+    std::vector<MWWorld::Ptr> actors;
+    MWBase::Environment::get().getMechanicsManager()->getActorsInRange(
+        player.getRefData().getPosition().asVec3(), range, actors);
+
+    struct Enemy
+    {
+        MWWorld::Ptr mPtr;
+        int mActorId;
+        float mDistance;
+    };
+    std::vector<Enemy> enemies;
+
+    for (const MWWorld::Ptr& ptr : actors)
+    {
+        if (ptr == player || !ptr.getRefData().isEnabled() || !ptr.getRefData().getBaseNode()
+            || PlayerList::isDedicatedPlayer(ptr))
+            continue;
+
+        const int actorId = ptr.getClass().getCreatureStats(ptr).getActorId();
+        const auto known = mEnemies.find(actorId);
+        const bool isKnown = known != mEnemies.end();
+
+        if (shouldCheck)
+        {
+            const bool isEnemy = !ptr.getClass().getCreatureStats(ptr).isDead() && MechanicsHelper::isEnemyOfPlayers(ptr);
+            if (isKnown)
+                known->second.mFighting = isEnemy;
+            else if (!isEnemy)
+                continue;
+        }
+        else if (!isKnown)
+            continue;
+
+        enemies.push_back({ ptr, actorId, getDistance(ptr, camera) });
+    }
+
+    // Only the closest ones in a big fight
+    std::sort(enemies.begin(), enemies.end(),
+        [] (const Enemy& left, const Enemy& right) { return left.mDistance < right.mDistance; });
+    if (enemies.size() > sMaxEnemies)
+        enemies.resize(sMaxEnemies);
+
+    for (auto& entry : mEnemies)
+        entry.second.mSeen = false;
+
+    for (const Enemy& enemy : enemies)
+    {
+        const bool isNew = mEnemies.find(enemy.mActorId) == mEnemies.end();
+        Tag& tag = mEnemies[enemy.mActorId];
+        if (isNew)
+        {
+            tag.mFighting = true;
+            create(tag);
+        }
+        tag.mSeen = true;
+
+        const MWMechanics::CreatureStats& stats = enemy.mPtr.getClass().getCreatureStats(enemy.mPtr);
+        if (stats.isDead())
+            tag.mTimeAfterDeath += dt;
+        else
+            tag.mTimeAfterDeath = 0.f;
+
+        tag.mTimeToCheck -= dt;
+        if (tag.mTimeToCheck <= 0.f)
+        {
+            tag.mTimeToCheck = sCheckInterval;
+            const bool shouldShow = stats.isDead() ? tag.mInSight && tag.mTimeAfterDeath < sTimeAfterDeath : tag.mFighting;
+            tag.mInSight = shouldShow && enemy.mDistance < range && world->getLOS(player, enemy.mPtr);
+            setText(tag.mName, withLevel(enemy.mPtr.getClass().getName(enemy.mPtr), stats));
+        }
+
+        draw(tag, enemy.mPtr, camera, enemy.mDistance, range, dt);
+    }
+
+    for (auto it = mEnemies.begin(); it != mEnemies.end();)
+    {
+        const Tag& tag = it->second;
+        if (tag.mSeen && (tag.mFighting || tag.mInSight || tag.mAlpha > 0.01f))
+            ++it;
+        else
+        {
+            destroy(it->second);
+            it = mEnemies.erase(it);
+        }
+    }
+}
+
+void mwmp::NameTags::draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& camera, float distance, float range,
+    float dt)
+{
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    const SceneUtil::PositionAttitudeTransform* baseNode = ptr.getRefData().getBaseNode();
+    osg::Vec3f position = baseNode->getPosition();
 
     // Fade with distance over the last fifth of the range
     float target = tag.mInSight ? std::min(1.f, std::max(0.f, (range - distance) / (range * 0.2f))) : 0.f;
 
-    // The name must not show where an invisible player is
+    // The name must not show where someone invisible is
     MWMechanics::CreatureStats& stats = ptr.getClass().getCreatureStats(ptr);
     const MWMechanics::MagicEffects& effects = stats.getMagicEffects();
     const float chameleon = effects.get(ESM::MagicEffect::Chameleon).getMagnitude();
@@ -232,8 +491,10 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
     }
 
     position.z() += tag.mHeight;
-    const osg::Vec4d clip = osg::Vec4d(osg::Vec3d(position), 1.0) * view * camera.getProjectionMatrix();
-    if (clip.w() <= 1.0 || std::abs(clip.x()) > clip.w() * 1.2 || std::abs(clip.y()) > clip.w() * 1.2)
+    const osg::Vec4d clip = osg::Vec4d(osg::Vec3d(position), 1.0) * camera.getViewMatrix() * camera.getProjectionMatrix();
+    // The head of a big enemy right in front of us can be above the screen, but their health bar shouldn't be
+    if (clip.w() <= 1.0 || std::abs(clip.x()) > clip.w() * 1.2 || clip.y() < clip.w() * -1.2
+        || (clip.y() > clip.w() * 1.2 && !tag.mFighting))
     {
         hide(tag);
         return;
@@ -243,6 +504,9 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
     const int x = static_cast<int>(std::lround((clip.x() / clip.w() + 1.0) * 0.5 * screen.width));
     int bottom = static_cast<int>(std::lround((1.0 - clip.y() / clip.w()) * 0.5 * screen.height));
 
+    if (tag.mFighting)
+        bottom = std::max(bottom, sMaxFontHeight + sBarHeight + 12);
+
     // Smaller further away, but always readable
     const float closeness = std::min(1.f, 500.f / std::max(1.f, distance));
     const int fontHeight = sMinFontHeight + static_cast<int>(std::lround((sMaxFontHeight - sMinFontHeight) * closeness));
@@ -250,6 +514,12 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
     // The title goes under the name
     const auto place = [&] (Line& line, int textHeight)
     {
+        if (line.mText.empty())
+        {
+            setVisible(line, false);
+            return;
+        }
+
         static const int offsets[][2] = { {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {0, 0} };
         for (MyGUI::TextBox* box : line.mBoxes)
         {
@@ -266,9 +536,75 @@ void mwmp::NameTags::updateTag(Tag& tag, DedicatedPlayer& player, const osg::Cam
         setVisible(line, true);
     };
 
-    if (tag.mTitle.mText.empty())
-        setVisible(tag.mTitle, false);
-    else
-        place(tag.mTitle, std::max(sMinFontHeight, fontHeight - 3));
+    if (tag.mFighting || (tag.mBar->getVisible() && stats.isDead()))
+    {
+        const MWMechanics::DynamicStat<float>& health = stats.getHealth();
+        const float actual = health.getModified() > 0.f
+            ? std::min(1.f, std::max(0.f, health.getCurrent() / health.getModified())) : 0.f;
+        if (tag.mHealth < 0.f)
+            tag.mHealth = actual;
+        tag.mHealth += (actual - tag.mHealth) * std::min(1.f, sBarSpeed * dt);
+        if (std::abs(actual - tag.mHealth) < 0.002f)
+            tag.mHealth = actual;
+
+        const size_t progress = static_cast<size_t>(std::lround(tag.mHealth * sBarRange));
+        if (tag.mBar->getProgressPosition() != progress)
+            tag.mBar->setProgressPosition(progress);
+
+        const int width = fontHeight * 5;
+        bottom -= sBarHeight;
+        tag.mBar->setCoord(x - width / 2, bottom, width, sBarHeight);
+        tag.mBar->setAlpha(tag.mAlpha);
+        tag.mBar->setVisible(true);
+        bottom -= 1;
+    }
+    else if (tag.mBar->getVisible())
+        tag.mBar->setVisible(false);
+
+    place(tag.mTitle, std::max(sMinFontHeight, fontHeight - 3));
     place(tag.mName, fontHeight);
+    drawBubble(tag, x, bottom - 4, std::max(sMinFontHeight + 1, fontHeight - 2));
+}
+
+void mwmp::NameTags::drawBubble(Tag& tag, int x, int bottom, int fontHeight)
+{
+    Bubble& bubble = tag.mBubble;
+    if (tag.mMessages.empty())
+    {
+        if (bubble.mRoot->getVisible())
+            bubble.mRoot->setVisible(false);
+        return;
+    }
+
+    std::string caption;
+    float timeLeft = 0.f;
+    for (const Message& message : tag.mMessages)
+    {
+        if (!caption.empty())
+            caption += '\n';
+        caption += message.mCaption;
+        timeLeft = std::max(timeLeft, message.mTimeLeft);
+    }
+
+    if (caption != bubble.mCaption || fontHeight != bubble.mFontHeight)
+    {
+        bubble.mCaption = caption;
+        bubble.mFontHeight = fontHeight;
+
+        // Wrap at the widest size first, then shrink the box to the longest line
+        bubble.mText->setFontHeight(fontHeight);
+        bubble.mText->setSize(fontHeight * 16, 1024);
+        bubble.mText->setCaption(caption);
+        int width = 0;
+        for (const MyGUI::LineInfo& line : bubble.mText->getSubWidgetText()->castType<MyGUI::EditText>()->getLineInfo())
+            width = std::max(width, line.width);
+        const MyGUI::IntSize size(width + 4, bubble.mText->getTextSize().height + 2);
+        bubble.mText->setSize(size);
+        bubble.mRoot->setSize(size.width + 2 * sBubblePadding, size.height + 2 * sBubblePadding);
+    }
+
+    bubble.mRoot->setPosition(x - bubble.mRoot->getWidth() / 2, std::max(4, bottom - bubble.mRoot->getHeight()));
+    bubble.mRoot->setAlpha(tag.mAlpha * std::min(1.f, timeLeft / sMessageFadeTime));
+    if (!bubble.mRoot->getVisible())
+        bubble.mRoot->setVisible(true);
 }

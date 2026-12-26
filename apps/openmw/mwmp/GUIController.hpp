@@ -83,6 +83,9 @@ namespace mwmp
         /// Sends what the player picked in a box or list to the server, with the number the server gave that box
         void sendGuiAnswer(int boxId, const std::string& answer);
 
+        /// Something a player nearby said, for the bubble above their head
+        void showChatBubble(const std::string& speaker, const std::string& text, int colour);
+
         void processCustomMessageBoxInput(int pressedButton);
 
         void WM_UpdateVisible(MWGui::GuiMode mode);

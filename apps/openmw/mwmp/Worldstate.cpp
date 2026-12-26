@@ -11,6 +11,7 @@
 
 #include "Worldstate.hpp"
 #include "Main.hpp"
+#include "GUIController.hpp"
 #include "Networking.hpp"
 #include "PlayerList.hpp"
 #include "DedicatedPlayer.hpp"
@@ -45,6 +46,18 @@ void Worldstate::addRecords()
         && (miscellaneousRecords.front().data.mId == "mt_party" || miscellaneousRecords.front().data.mId == "mt_partypos"))
     {
         RecordHelper::overrideRecord(miscellaneousRecords.front());
+        return;
+    }
+
+    // Something a player nearby said (see GUI/NameTags): the speaker's name, a line break and the text
+    if (recordsType == mwmp::RECORD_TYPE::MISCELLANEOUS && miscellaneousRecords.size() == 1
+        && miscellaneousRecords.front().data.mId == "mt_say")
+    {
+        const ESM::Miscellaneous& data = miscellaneousRecords.front().data;
+        const size_t nameEnd = data.mName.find('\n');
+        if (nameEnd != std::string::npos)
+            Main::get().getGUIController()->showChatBubble(data.mName.substr(0, nameEnd), data.mName.substr(nameEnd + 1),
+                data.mData.mValue);
         return;
     }
 

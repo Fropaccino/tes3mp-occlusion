@@ -62,6 +62,7 @@ namespace
     const float sFadeTime = 1.f;
     const float sGrowTime = 0.25f;
 
+    const int sTagHeight = 40;                  // of a name with a health bar, in pixels
     const int sFontHeight = 16;
     const int sMemberIconSize = 24;
     const int sPingIconSize = 34;
@@ -253,7 +254,7 @@ void mwmp::PartyMarkers::destroy(Widgets& widgets)
 }
 
 void mwmp::PartyMarkers::place(Widgets& widgets, const osg::Vec3f& position, const osg::Camera& camera, Icon icon,
-    int iconSize, const MyGUI::Colour& colour, const std::string& caption, float alpha, bool atEdge)
+    int iconSize, const MyGUI::Colour& colour, const std::string& caption, float alpha, bool atEdge, int lift)
 {
     const osg::Vec4d clip = osg::Vec4d(osg::Vec3d(position), 1.0) * camera.getViewMatrix() * camera.getProjectionMatrix();
     const MyGUI::IntSize& screen = MyGUI::RenderManager::getInstance().getViewSize();
@@ -268,7 +269,9 @@ void mwmp::PartyMarkers::place(Widgets& widgets, const osg::Vec3f& position, con
     const double top = -0.5 * screen.height + sEdgeTop;
     const double bottom = 0.5 * screen.height - sEdgeBottom;
     const bool inView = clip.w() > 1.0 && std::abs(x) <= 0.5 * screen.width && std::abs(y) <= 0.5 * screen.height;
-    if (!inView)
+    if (inView)
+        y -= lift;
+    else
     {
         if (!atEdge)
         {
@@ -595,7 +598,7 @@ bool mwmp::PartyMarkers::updatePing(Ping& ping, const osg::Camera& camera, float
 
     osg::Vec3f position = ping.mPosition;
     if (isActor)
-        position.z() += sGapAboveHead + (ping.mKind == Kind_Player ? 30.f : 0.f);
+        position.z() += sGapAboveHead;
 
     const float distance = (ping.mPosition
         - MWBase::Environment::get().getWorld()->getPlayerPtr().getRefData().getPosition().asVec3()).length();
@@ -612,7 +615,8 @@ bool mwmp::PartyMarkers::updatePing(Ping& ping, const osg::Camera& camera, float
     const float grow = std::max(0.f, 1.f - ping.mAge / sGrowTime);
     const int size = sPingIconSize + static_cast<int>(std::lround(sPingIconSize * 1.5f * grow));
     const float alpha = std::min(1.f, (duration - ping.mAge) / sFadeTime);
-    place(ping.mWidgets, position, camera, icon, size, colour, caption, alpha, true);
+    // Above the name and the health bar, see NameTags
+    place(ping.mWidgets, position, camera, icon, size, colour, caption, alpha, true, isActor ? sTagHeight : 0);
     return true;
 }
 

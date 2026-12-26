@@ -100,7 +100,7 @@ namespace mwmp
         bool updatePing(Ping& ping, const osg::Camera& camera, float dt);
 
         void place(Widgets& widgets, const osg::Vec3f& position, const osg::Camera& camera, Icon icon, int iconSize,
-            const MyGUI::Colour& colour, const std::string& caption, float alpha, bool atEdge);
+            const MyGUI::Colour& colour, const std::string& caption, float alpha, bool atEdge, int lift = 0);
         void createWidgets(Widgets& widgets);
         void hide(Widgets& widgets);
         void destroy(Widgets& widgets);

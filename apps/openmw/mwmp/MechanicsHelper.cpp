@@ -363,6 +363,15 @@ namespace
         std::chrono::steady_clock::time_point lastTime;
     };
 
+    // How long an actor counts as an enemy after the last attack by or against it
+    const std::chrono::seconds fightTimeout(10);
+
+    // The Fight setting from which actors attack players on sight
+    const int hostileFightSetting = 80;
+
+    // When there was last an attack between each actor, identified by its actorId, and a player or their side
+    std::map<int, std::chrono::steady_clock::time_point> lastFights;
+
     // The last hits between each player, identified by their actorId, and their current opponent
     std::map<int, HitAttempts> playerOpponents;
     // The last hits between each player and another player who isn't necessarily their opponent yet
@@ -505,6 +514,59 @@ void MechanicsHelper::recordHitOnFollower(const MWWorld::Ptr& follower, const MW
         recordHitAttempt(leader, attacker);
 }
 
+void MechanicsHelper::noteFight(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim)
+{
+    if (attacker.isEmpty() || victim.isEmpty() || attacker == victim || !attacker.getClass().isActor()
+        || !victim.getClass().isActor())
+        return;
+
+    const bool isAttackerOnPlayerSide = isAnyPlayer(attacker) || !getLeadingPlayer(attacker).isEmpty();
+    const bool isVictimOnPlayerSide = isAnyPlayer(victim) || !getLeadingPlayer(victim).isEmpty();
+
+    if (isAttackerOnPlayerSide == isVictimOnPlayerSide)
+        return;
+
+    const MWWorld::Ptr& enemy = isAttackerOnPlayerSide ? victim : attacker;
+    lastFights[enemy.getClass().getCreatureStats(enemy).getActorId()] = std::chrono::steady_clock::now();
+}
+
+bool MechanicsHelper::isEnemyOfPlayers(const MWWorld::Ptr& actor)
+{
+    MWMechanics::CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+    const MWWorld::Ptr player = MWMechanics::getPlayer();
+    const MWWorld::Ptr leader = getLeadingPlayer(actor);
+
+    // Someone's companion or summon is only an enemy when it's after us
+    if (!leader.isEmpty())
+        return stats.getAiSequence().isInCombat(player) || (leader != player && areOpponents(leader, player));
+
+    std::vector<MWWorld::Ptr> targets;
+    stats.getAiSequence().getCombatTargets(targets);
+    for (const MWWorld::Ptr& target : targets)
+    {
+        if (!target.isEmpty() && (isAnyPlayer(target) || !getLeadingPlayer(target).isEmpty()))
+            return true;
+    }
+
+    const auto lastFight = lastFights.find(stats.getActorId());
+    if (lastFight != lastFights.end())
+    {
+        if (std::chrono::steady_clock::now() - lastFight->second <= fightTimeout)
+            return true;
+        lastFights.erase(lastFight);
+    }
+
+    // Already coming for someone on the client that runs it, but hasn't attacked yet
+    return stats.getDrawState() != MWMechanics::DrawState_Nothing
+        && stats.getAiSetting(MWMechanics::CreatureStats::AI_Fight).getModified() >= hostileFightSetting
+        && mwmp::Main::get().getCellController()->isDedicatedActor(actor);
+}
+
+bool MechanicsHelper::arePlayersFighting(const MWWorld::Ptr& first, const MWWorld::Ptr& second)
+{
+    return areOpponents(first, second);
+}
+
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Processing attack from %s of type %i",
@@ -544,6 +606,8 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
         else if (controller->isDedicatedActor(attack.target.refNum, attack.target.mpNum))
             victim = controller->getDedicatedActor(attack.target.refNum, attack.target.mpNum)->getPtr();
     }
+
+    noteFight(attacker, victim);
 
     if (attack.isHit)
     {

@@ -2,6 +2,7 @@
 #define OPENMW_MWMP_NAMETAGS_HPP
 
 #include <array>
+#include <deque>
 #include <map>
 #include <string>
 
@@ -11,7 +12,10 @@
 
 namespace MyGUI
 {
+    class EditBox;
+    class ProgressBar;
     class TextBox;
+    class Widget;
 }
 
 namespace osg
@@ -32,6 +36,9 @@ namespace mwmp
     ///
     /// Titles come from the server as miscellaneous item records with the id "mt_tag_<player name>" and the title as
     /// the record's name and its color as the value (0xRRGGBB, 0 for the default), so clients that don't know about them are unaffected.
+    ///
+    /// What a player nearby says goes in a bubble above their name. Enemies in a fight, and players fighting us, have
+    /// their level and a health bar with their name. The server names our opponent in a duel in the record "mt_duel".
     class NameTags
     {
     public:
@@ -40,6 +47,9 @@ namespace mwmp
 
         /// Must run after the update traversal, when the camera and the actors are where this frame will show them.
         void update(const osg::Camera& camera, float dt);
+
+        /// colour: 0xRRGGBB
+        void addMessage(const std::string& speaker, const std::string& text, int colour);
 
     private:
         /// A line of text with a dark outline, to stay readable in front of anything
@@ -50,28 +60,61 @@ namespace mwmp
             int mColour = 0;             // 0xRRGGBB, 0 for the default
         };
 
+        struct Bubble
+        {
+            MyGUI::Widget* mRoot = nullptr;
+            MyGUI::EditBox* mText = nullptr;
+            std::string mCaption;
+            int mFontHeight = 0;
+        };
+
+        struct Message
+        {
+            std::string mCaption;        // with its color
+            float mTimeLeft = 0.f;
+        };
+
         struct Tag
         {
             Line mName;
             Line mTitle;
+            MyGUI::ProgressBar* mBar = nullptr;
+            Bubble mBubble;
+            std::deque<Message> mMessages;
             float mHeight = 0.f;         // of the tag above the actor's position, smoothed
             float mAlpha = 0.f;
-            float mTimeToCheck = 0.f;    // until the next check of the line of sight and the title
+            float mTimeToCheck = 0.f;    // until the next check of the line of sight and the texts
+            float mHealth = -1.f;        // shown by the bar, moves to the actual one
+            float mTimeAfterDeath = 0.f; // for the empty bar of an enemy who just died
             bool mInSight = false;
-            bool mSeen = false;          // does this player still exist?
+            bool mFighting = false;      // with a health bar?
+            bool mSeen = false;          // does this actor still exist?
         };
 
-        void updateTag(Tag& tag, DedicatedPlayer& player, const osg::Camera& camera, float dt);
+        void updatePlayer(Tag& tag, DedicatedPlayer& player, const osg::Camera& camera, float dt);
+        void updateEnemies(const osg::Camera& camera, float dt);
+        void updateMessages(Tag& tag, float dt);
+        /// Fade and place a tag whose texts are up to date
+        void draw(Tag& tag, const MWWorld::Ptr& ptr, const osg::Camera& camera, float distance, float range, float dt);
+        void drawBubble(Tag& tag, int x, int bottom, int fontHeight);
+
         void create(Line& line, bool isTitle);
         void setText(Line& line, const std::string& text);
         void setTitleColour(Line& line, int colour);
         void setVisible(Line& line, bool visible);
         void destroy(Line& line);
+        void create(Tag& tag);
+        void destroy(Tag& tag);
         void hide(Tag& tag);
 
         std::map<RakNet::RakNetGUID, Tag> mTags;
-        const bool mEnabled;
+        std::map<int, Tag> mEnemies;     // by actorId
+        float mTimeToEnemyCheck = 0.f;
+        const bool mNamesEnabled;
         const float mMaxDistance;
+        const bool mBubblesEnabled;
+        const bool mBarsEnabled;
+        const float mMaxBarDistance;
     };
 }
 

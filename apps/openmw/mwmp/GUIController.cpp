@@ -252,6 +252,12 @@ void mwmp::GUIController::updateNameTags(const osg::Camera& camera, float dt)
     mNameTags->update(camera, dt);
 }
 
+void mwmp::GUIController::showChatBubble(const std::string& speaker, const std::string& text, int colour)
+{
+    if (mNameTags)
+        mNameTags->addMessage(speaker, text, colour);
+}
+
 void mwmp::GUIController::updatePartyBars(float dt)
 {
     if (mChat == nullptr)

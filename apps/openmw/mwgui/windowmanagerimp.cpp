@@ -31,6 +31,7 @@
 #include <components/openmw-mp/TimedLog.hpp>
 #include "../mwmp/Main.hpp"
 #include "../mwmp/GUIController.hpp"
+#include "../mwmp/MechanicsHelper.hpp"
 /*
     End of tes3mp addition
 */
@@ -1722,6 +1723,16 @@ namespace MWGui
     void WindowManager::setEnemy(const MWWorld::Ptr &enemy)
     {
         mHud->setEnemy(enemy);
+
+        /*
+            Start of tes3mp addition
+
+            Show the health bar above their head too
+        */
+        MechanicsHelper::noteFight(MWMechanics::getPlayer(), enemy);
+        /*
+            End of tes3mp addition
+        */
     }
 
     int WindowManager::getMessagesCount() const
