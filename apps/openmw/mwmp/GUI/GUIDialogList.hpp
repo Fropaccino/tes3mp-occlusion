@@ -43,6 +43,7 @@ namespace mwmp
 
         void onOkClicked(MyGUI::Widget* sender);
         void onRowAccepted(MyGUI::ListBox* sender, size_t position);
+        void onRowClicked(MyGUI::ListBox* sender, size_t position);
         void onSearchChanged(MyGUI::EditBox* sender);
         void onSearchAccepted(MyGUI::EditBox* sender);
         void onSearchKey(MyGUI::Widget* sender, MyGUI::KeyCode key, MyGUI::Char character);
