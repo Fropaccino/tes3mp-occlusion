@@ -85,7 +85,10 @@ class Rig:
             if n in W: p=s.sk.par[n]; L[n]=W[p][0].T@W[n][0]
             else: L[n]=L0[n][0]
         for u,a in enumerate('LR'):
-            for i,f in enumerate(FING): b='Bip01 %s %s'%(a,f); L[b]=L0[b][0]@Rz(r['curl'][u]*(.45 if i<2 else 1)+(r['curl2'][u] if i>3 else 0))
+            for i,f in enumerate(FING):
+                b='Bip01 %s %s'%(a,f); q=r['curl'][u]; fist=np.clip((q-20)/40,0,1)
+                L[b]=L0[b][0]@Rz(q*(.45+.35*fist if i<2 else 1)+(r['curl2'][u] if i>3 else 0))
+                if i==0: L[b]=Ry((-45 if a=='L' else 45)*fist)@L[b] # the thumb goes over the fingers
             if s.beast: L['Bip01 %s Toe0'%a]=r[a+'Fr'].T@r[a+'T']
         if s.beast:
             p,az='Bip01 Pelvis',0; p=W['Bip01 Pelvis'][0]
