@@ -96,6 +96,29 @@ namespace MWMechanics
         for (std::set<ESM::SummonKey>::iterator it = mActiveEffects.begin(); it != mActiveEffects.end(); ++it)
         {
             bool found = creatureMap.find(*it) != creatureMap.end();
+
+            /*
+                Start of tes3mp addition
+
+                If the server's ID_OBJECT_SPAWN packet arrived before this effect was processed here, the creature is in
+                the map without its effect index, so correct that instead of regarding its effect as having ended
+                and despawning it right away
+            */
+            if (!found)
+            {
+                auto unindexed = creatureMap.find(ESM::SummonKey(it->mEffectId, it->mSourceId, -1));
+
+                if (unindexed != creatureMap.end())
+                {
+                    const int unindexedActorId = unindexed->second;
+                    creatureMap.erase(unindexed);
+                    creatureMap.emplace(*it, unindexedActorId);
+                    found = true;
+                }
+            }
+            /*
+                End of tes3mp addition
+            */
             if (!found)
             {
                 std::string creatureID = getSummonedCreature(it->mEffectId);

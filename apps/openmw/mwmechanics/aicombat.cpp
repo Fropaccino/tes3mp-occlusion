@@ -211,6 +211,31 @@ namespace MWMechanics
             End of tes3mp addition
         */
 
+        /*
+            Start of tes3mp addition
+
+            Don't let followers and summons keep fighting another player once their leader has stopped doing so
+        */
+        if (MechanicsHelper::shouldStopFightingPlayer(actor, target))
+        {
+            storage.stopAttack();
+            characterController.setAttackingOrSpell(false);
+
+            mwmp::Attack *localAttack = MechanicsHelper::getLocalAttack(actor);
+
+            if (localAttack && localAttack->pressed != false)
+            {
+                MechanicsHelper::resetAttack(localAttack);
+                localAttack->pressed = false;
+                localAttack->shouldSend = true;
+            }
+
+            return true;
+        }
+        /*
+            End of tes3mp addition
+        */
+
         bool forceFlee = false;
         if (!canFight(actor, target))
         {

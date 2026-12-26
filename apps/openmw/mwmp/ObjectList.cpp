@@ -24,6 +24,7 @@
 #include "../mwgui/windowmanagerimp.hpp"
 
 #include "../mwmechanics/aifollow.hpp"
+#include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/spellcasting.hpp"
 #include "../mwmechanics/summoning.hpp"
@@ -523,6 +524,9 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
 
                     std::vector<ESM::ActiveEffect> activeEffects;
                     ESM::ActiveEffect activeEffect;
+                    activeEffect.mArg = -1;
+                    activeEffect.mTimeLeft = baseObject.summonDuration;
+                    activeEffect.mEffectIndex = 0;
                     activeEffect.mEffectId = baseObject.summonEffectId;
                     activeEffect.mDuration = baseObject.summonDuration;
                     activeEffect.mMagnitude = 1;
@@ -531,9 +535,15 @@ void ObjectList::spawnObjects(MWWorld::CellStore* cellStore)
                     LOG_APPEND(TimedLog::LOG_INFO, "-- adding active spell to master with id %s, effect %i, duration %f",
                         baseObject.summonSpellId.c_str(), baseObject.summonEffectId, baseObject.summonDuration);
 
-                    auto activeSpells = masterCreatureStats.getActiveSpells();
-                    if (!activeSpells.isSpellActive(baseObject.summonSpellId))
-                        activeSpells.addSpell(baseObject.summonSpellId, false, activeEffects, "", masterCreatureStats.getActorId());
+                    // The LocalPlayer already knows about their own active spells, but someone else's may be missing here
+                    // if they were cast before we joined, which would make the summon despawn
+                    auto& activeSpells = masterCreatureStats.getActiveSpells();
+                    if (masterPtr != MWMechanics::getPlayer() && baseObject.summonDuration > 0 &&
+                        !activeSpells.isSpellActive(baseObject.summonSpellId))
+                    {
+                        activeSpells.addSpell(baseObject.summonSpellId, false, activeEffects, "", masterCreatureStats.getActorId(),
+                            MWBase::Environment::get().getWorld()->getTimeStamp(), false);
+                    }
 
                     LOG_APPEND(TimedLog::LOG_INFO, "-- setting summoned creatureActorId for %i-%i to %i",
                         newPtr.getCellRef().getRefNum(), newPtr.getCellRef().getMpNum(), creatureActorId);

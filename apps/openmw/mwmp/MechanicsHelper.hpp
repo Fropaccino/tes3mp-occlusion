@@ -48,6 +48,8 @@ namespace MechanicsHelper
     // Make a player forget their opponent if it is gone or, when this client can't tell whether they are still
     // fighting, if there have been no more hits between them for a while
     void expireHitAttempt(const MWWorld::Ptr& player);
+    // Whether an actor following a player is still fighting another player that their leader isn't fighting (anymore)
+    bool shouldStopFightingPlayer(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
 
     void processAttack(mwmp::Attack attack, const MWWorld::Ptr& attacker);
     void processCast(mwmp::Cast cast, const MWWorld::Ptr& caster);
