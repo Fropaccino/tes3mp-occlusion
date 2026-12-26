@@ -1,14 +1,14 @@
-**Game build 16: TES3MP 0.8.1 + occlusion culling**
+**Game build 17: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 16:**
-- The World map in your inventory shows your party members live, as red squares. Hold the mouse over one for the name.
-- Look at a claimed chest or crate and you see who claimed it.
+**New in build 17:**
+- No friendly fire: party members can't hurt each other, except in a duel. Healing still works.
+- The Inspect window shows every faction someone is in.
 
-**From builds 14 and 15:** 18 emotes (**B** or `/emote`), a trade window, and Inspect on players and yourself.
+**From builds 14 to 16:** 18 emotes (**B** or `/emote`), a trade window, Inspect, and party members on the World map.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
