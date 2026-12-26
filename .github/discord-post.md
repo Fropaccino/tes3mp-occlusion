@@ -1,13 +1,13 @@
-**Game build 11: TES3MP 0.8.1 + occlusion culling**
+**Game build 12: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 11:**
-- See where your party is, with the distance, even behind walls. Press **G** to ping a spot, enemy or thing for them.
-- What people say shows in a bubble above their head. Enemies in a fight have a name, level and health bar.
-- Hold **B** for the emote wheel. Achievements pop up on screen. Long lists have a search box.
+**New in build 12:**
+- The player menu (**H**), achievements, titles, the leaderboard, trading and looting have new windows with icons, in Morrowind's own style. Type to search.
+
+**From build 11:** party markers, pings (**G**), chat bubbles, enemy health bars and the emote wheel (**B**).
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
