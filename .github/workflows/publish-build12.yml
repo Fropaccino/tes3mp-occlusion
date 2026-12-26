@@ -1,0 +1,41 @@
+name: Publish tested build 12
+
+# One time: publishes the zip of the tested "Test build" run as build-12, without building again
+on:
+  push:
+    branches: ['publish-build12']
+    paths: ['.github/workflows/publish-build12.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "51900189588"
+      TARGET: "1c423192ff84c7bf38a549776d2637aeeb4e8ac3"
+      EXE_SHA256: "f0fabe3fb0d3154d6db04c9be140acf09c85ca1f136a7a5d33e3321ea8a3bd74"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1c423192ff84c7bf38a549776d2637aeeb4e8ac3
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 11:
+          - A menu window in the style of the game's own, with icons, sections, progress bars and a search box. All lists from the server use it.
+          - Text boxes from the server can be left empty to go back, and long questions wrap.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-12 TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 12)" --notes-file notes.md
