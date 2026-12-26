@@ -1973,7 +1973,11 @@ void LocalPlayer::updateEmote()
 
     static const float maxDistance = 5.f;
     const ESM::Position& now = ptrPlayer.getRefData().getPosition();
-    const bool hasMoved = (now.asVec3() - emotePosition.asVec3()).length() > maxDistance || direction.pos[0] != 0 || direction.pos[1] != 0
+    // Someone who carries too much can press the keys, but stays where they are
+    const MWWorld::Class& playerClass = ptrPlayer.getClass();
+    const bool isWalking = (direction.pos[0] != 0 || direction.pos[1] != 0)
+        && playerClass.getEncumbrance(ptrPlayer) <= playerClass.getCapacity(ptrPlayer);
+    const bool hasMoved = isWalking || (now.asVec3() - emotePosition.asVec3()).length() > maxDistance
         || ptrPlayer.getClass().getCreatureStats(ptrPlayer).isDead();
 
     if (isEmoting)
