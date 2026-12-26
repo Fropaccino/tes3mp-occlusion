@@ -75,6 +75,8 @@ namespace MWInput
 
         A_PartyPing,                // Mark what the player looks at for their party (tes3mp)
 
+        A_EmoteWheel,               // Shows the emotes while held (multiplayer)
+
         A_Last                      // Marker for the last item
     };
 }

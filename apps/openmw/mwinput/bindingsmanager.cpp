@@ -298,6 +298,8 @@ namespace MWInput
         defaultKeyBindings[A_QuickLoad] = SDL_SCANCODE_F9;
         defaultKeyBindings[A_PartyPing] = SDL_SCANCODE_G;
 
+        defaultKeyBindings[A_EmoteWheel] = SDL_SCANCODE_B;
+
         std::map<int, int> defaultMouseButtonBindings;
         defaultMouseButtonBindings[A_Inventory] = SDL_BUTTON_RIGHT;
         defaultMouseButtonBindings[A_Use] = SDL_BUTTON_LEFT;
@@ -437,6 +439,8 @@ namespace MWInput
         {
             case A_Screenshot:
                 return "Screenshot";
+            case A_EmoteWheel:
+                return "Emote wheel (hold)";
             case A_ZoomIn:
                 return "Zoom In";
             case A_ZoomOut:
@@ -577,7 +581,8 @@ namespace MWInput
             A_Jump, A_Inventory, A_Journal, A_Rest, A_Console, A_QuickSave, A_QuickLoad,
             A_ToggleHUD, A_Screenshot, A_QuickKeysMenu, A_QuickKey1, A_QuickKey2, A_QuickKey3,
             A_QuickKey4, A_QuickKey5, A_QuickKey6, A_QuickKey7, A_QuickKey8, A_QuickKey9, A_QuickKey10,
-            A_PartyPing
+            A_PartyPing,
+            A_EmoteWheel
         };
 
         return actions;

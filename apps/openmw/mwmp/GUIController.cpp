@@ -34,6 +34,8 @@
 #include "GUI/NameTags.hpp"
 #include "GUI/PartyBars.hpp"
 #include "GUI/PartyMarkers.hpp"
+#include "GUI/Popups.hpp"
+#include "GUI/EmoteWheel.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
@@ -57,6 +59,8 @@ void mwmp::GUIController::cleanUp()
     mNameTags.reset();
     mPartyBars.reset();
     mPartyMarkers.reset();
+    mPopups.reset();
+    mEmoteWheel.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -128,12 +132,20 @@ void mwmp::GUIController::showDialogList(const mwmp::BasePlayer::GUIMessageBox &
 
     list.push_back(buf);
 
-    mListBox = new GUIDialogList(guiMessageBox.label, list);
+    mListBox = new GUIDialogList(guiMessageBox.id, guiMessageBox.label, list);
     windowManager->pushGuiMode((MWGui::GuiMode)GM_TES3MP_ListBox);
 }
 
 void mwmp::GUIController::showMessageBox(const BasePlayer::GUIMessageBox &guiMessageBox)
 {
+    if (guiMessageBox.id == Popups::sMessageBoxId)
+    {
+        if (!mPopups)
+            mPopups.reset(new Popups);
+        mPopups->add(guiMessageBox.label);
+        return;
+    }
+
     MWBase::WindowManager *windowManager = MWBase::Environment::get().getWindowManager();
     windowManager->messageBox(guiMessageBox.label);
 }
@@ -152,6 +164,7 @@ void mwmp::GUIController::showCustomMessageBox(const BasePlayer::GUIMessageBox &
 {
     MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
     std::vector<std::string> buttons = splitString(guiMessageBox.buttons);
+    mCustomMessageBoxId = guiMessageBox.id;
     windowManager->interactiveMessageBox(guiMessageBox.label, buttons, false, true);
 }
 
@@ -164,6 +177,8 @@ void mwmp::GUIController::showInputBox(const BasePlayer::GUIMessageBox &guiMessa
     mInputBox = 0;
     mInputBox = new TextInputDialog();
 
+    mInputBoxId = guiMessageBox.id;
+    mInputBoxType = guiMessageBox.type;
     mInputBox->setEditPassword(guiMessageBox.type == BasePlayer::GUIMessageBox::PasswordDialog);
 
     mInputBox->setTextLabel(guiMessageBox.label);
@@ -176,22 +191,17 @@ void mwmp::GUIController::showInputBox(const BasePlayer::GUIMessageBox &guiMessa
 
 void mwmp::GUIController::onInputBoxDone(MWGui::WindowBase *parWindow)
 {
-    LocalPlayer *localPlayer = Main::get().getLocalPlayer();
     std::string textInput = mInputBox->getTextInput();
 
     // Send input for password dialogs after it's been hashed and rehashed, for some slight
     // extra security that doesn't require the client to keep storing a salt
-    if (localPlayer->guiMessageBox.type == BasePlayer::GUIMessageBox::PasswordDialog)
+    if (mInputBoxType == BasePlayer::GUIMessageBox::PasswordDialog)
     {
         textInput = picosha2::hash256_hex_string(textInput);
         textInput = picosha2::hash256_hex_string(textInput + picosha2::hash256_hex_string(picosha2::hash256_hex_string((textInput))));
     }
 
-    localPlayer->guiMessageBox.data = textInput;
-
-    PlayerPacket *playerPacket = Main::get().getNetworking()->getPlayerPacket(ID_GUI_MESSAGEBOX);
-    playerPacket->setPlayer(Main::get().getLocalPlayer());
-    playerPacket->Send();
+    sendGuiAnswer(mInputBoxId, textInput);
 
     MWBase::WindowManager *windowManager = MWBase::Environment::get().getWindowManager();
     windowManager->removeDialog(mInputBox);
@@ -266,16 +276,42 @@ void mwmp::GUIController::pingForParty()
         mPartyMarkers->requestPing();
 }
 
+void mwmp::GUIController::updatePopups(float dt)
+{
+    if (mPopups)
+        mPopups->update(dt);
+}
+
+void mwmp::GUIController::updateEmoteWheel(float dt)
+{
+    if (mChat == nullptr)
+        return;
+    if (!mEmoteWheel)
+        mEmoteWheel.reset(new EmoteWheel);
+    mEmoteWheel->update(dt);
+}
+
 void mwmp::GUIController::processCustomMessageBoxInput(int pressedButton)
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_VERBOSE, "Pressed: %d", pressedButton);
 
+    sendGuiAnswer(mCustomMessageBoxId, MyGUI::utility::toString(pressedButton));
+}
+
+void mwmp::GUIController::sendGuiAnswer(int boxId, const std::string& answer)
+{
     LocalPlayer* localPlayer = Main::get().getLocalPlayer();
-    localPlayer->guiMessageBox.data = MyGUI::utility::toString(pressedButton);
+    const BasePlayer::GUIMessageBox current = localPlayer->guiMessageBox;
+    localPlayer->guiMessageBox.id = boxId;
+    localPlayer->guiMessageBox.type = BasePlayer::GUIMessageBox::MessageBox;
+    localPlayer->guiMessageBox.label.clear();
+    localPlayer->guiMessageBox.data = answer;
 
     PlayerPacket* playerPacket = Main::get().getNetworking()->getPlayerPacket(ID_GUI_MESSAGEBOX);
-    playerPacket->setPlayer(Main::get().getLocalPlayer());
+    playerPacket->setPlayer(localPlayer);
     playerPacket->Send();
+
+    localPlayer->guiMessageBox = current;
 }
 
 void mwmp::GUIController::WM_UpdateVisible(MWGui::GuiMode mode)

@@ -38,9 +38,8 @@
 
 #include "../CellController.hpp"
 #include "../DedicatedPlayer.hpp"
-#include "../LocalPlayer.hpp"
+#include "../GUIController.hpp"
 #include "../Main.hpp"
-#include "../Networking.hpp"
 #include "../PlayerList.hpp"
 
 namespace
@@ -506,17 +505,8 @@ void mwmp::PartyMarkers::sendPing(const osg::Camera& camera)
     data << std::lround(point.x()) << ',' << std::lround(point.y()) << ',' << std::lround(point.z()) << ','
         << kind << ',' << refNum << ',' << mpNum << ',' << label;
 
-    // The server gets it like the answer to a dialog. A real dialog may still be waiting for its answer, so put it back.
-    LocalPlayer* localPlayer = Main::get().getLocalPlayer();
-    const BasePlayer::GUIMessageBox before = localPlayer->guiMessageBox;
-    localPlayer->guiMessageBox = BasePlayer::GUIMessageBox();
-    localPlayer->guiMessageBox.id = sPingGuiId;
-    localPlayer->guiMessageBox.type = BasePlayer::GUIMessageBox::MessageBox;
-    localPlayer->guiMessageBox.data = data.str();
-    PlayerPacket* playerPacket = Main::get().getNetworking()->getPlayerPacket(ID_GUI_MESSAGEBOX);
-    playerPacket->setPlayer(localPlayer);
-    playerPacket->Send();
-    localPlayer->guiMessageBox = before;
+    // The server gets it like the answer to a dialog
+    Main::get().getGUIController()->sendGuiAnswer(sPingGuiId, data.str());
 }
 
 void mwmp::PartyMarkers::updateMember(Member& member, const osg::Camera& camera, float dt)

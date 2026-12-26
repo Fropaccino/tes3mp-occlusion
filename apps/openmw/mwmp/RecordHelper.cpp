@@ -1009,8 +1009,8 @@ void RecordHelper::overrideRecord(const mwmp::MiscellaneousRecord& record)
         return;
     }
 
-    // Titles (GUI/NameTags), the party (GUI/PartyBars) and its markers (GUI/PartyMarkers) are never items in the world
-    const bool isOnlyData = recordData.mId == "mt_party" || recordData.mId == "mt_partypos" || recordData.mId == "mt_ping" || recordData.mId.compare(0, 7, "mt_tag_") == 0;
+    // Titles (GUI/NameTags), the party (GUI/PartyBars) and the like are never items in the world
+    const bool isOnlyData = recordData.mId.compare(0, 3, "mt_") == 0;
 
     if (isExistingId && !isOnlyData)
         world->updatePtrsWithRefId(recordData.mId);
