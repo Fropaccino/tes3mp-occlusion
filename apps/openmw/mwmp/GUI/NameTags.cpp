@@ -71,11 +71,13 @@ namespace
     // The tail in the colors of the thin border of the game's own menus
     void createTailTexture()
     {
-        MyGUI::RenderManager& renderer = MyGUI::RenderManager::getInstance();
-        if (renderer.getTexture(sTailTexture))
+        // Asking for a texture that doesn't exist makes a placeholder, so remember it here
+        static bool isCreated = false;
+        if (isCreated)
             return;
+        isCreated = true;
 
-        MyGUI::ITexture* texture = renderer.createTexture(sTailTexture);
+        MyGUI::ITexture* texture = MyGUI::RenderManager::getInstance().createTexture(sTailTexture);
         texture->createManual(sTailWidth, sTailHeight, MyGUI::TextureUsage::Write, MyGUI::PixelFormat::R8G8B8A8);
         const float opacity = Settings::Manager::getFloat("menu transparency", "GUI");
         const unsigned char background = static_cast<unsigned char>(std::min(1.f, std::max(0.f, opacity)) * 255);
