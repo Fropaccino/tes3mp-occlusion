@@ -16,6 +16,7 @@
 #include <osg/Camera>
 #include <osg/Image>
 #include <osg/Texture2D>
+#include <osg/Vec2d>
 
 #include <components/esm/loadcell.hpp>
 #include <components/esm/loadmgef.hpp>
@@ -56,7 +57,7 @@ namespace
 
     const float sPingRange = 20000.f;
     const float sPingCooldown = 0.5f;
-    const float sAimHelp = 0.03f;               // of the screen's height: an actor this close to the middle is meant
+    const float sAimHelp = 0.06f;               // of the screen's height: an actor this close to the middle is meant
     const float sSpotTime = 12.f;
     const float sActorTime = 20.f;
     const float sFadeTime = 1.f;
@@ -451,17 +452,20 @@ void mwmp::PartyMarkers::sendPing(const osg::Camera& camera)
             if (actor == player || !actor.getRefData().isEnabled() || !actor.getRefData().getBaseNode()
                 || actor.getClass().getCreatureStats(actor).isDead() || isHidden(actor))
                 continue;
-            const osg::Vec3f top = getTop(actor);
-            osg::Vec3f middle = top;
-            middle.z() = (top.z() + static_cast<float>(actor.getRefData().getBaseNode()->getPosition().z())) * 0.5f;
-            if ((osg::Vec3d(middle) - eye).length() > hitDistance + 200.0)
+            // Anywhere between their feet and the top of their head counts
+            const osg::Vec3d top = getTop(actor);
+            const osg::Vec3d feet = osg::Vec3d(actor.getRefData().getBaseNode()->getPosition());
+            if ((feet - eye).length() > hitDistance + 300.0)
                 continue;
-            const osg::Vec4d clip = osg::Vec4d(osg::Vec3d(middle), 1.0) * viewProjection;
-            if (clip.w() <= 1.0)
+            const osg::Vec4d clipTop = osg::Vec4d(top, 1.0) * viewProjection;
+            const osg::Vec4d clipFeet = osg::Vec4d(feet, 1.0) * viewProjection;
+            if (clipTop.w() <= 1.0 || clipFeet.w() <= 1.0)
                 continue;
-            const double offX = clip.x() / clip.w() * aspect;
-            const double offY = clip.y() / clip.w();
-            const double off = std::sqrt(offX * offX + offY * offY);
+            const osg::Vec2d screenTop(clipTop.x() / clipTop.w() * aspect, clipTop.y() / clipTop.w());
+            const osg::Vec2d screenFeet(clipFeet.x() / clipFeet.w() * aspect, clipFeet.y() / clipFeet.w());
+            const osg::Vec2d body = screenTop - screenFeet;
+            const double along = std::min(1.0, std::max(0.0, -(screenFeet * body) / std::max(1e-9, body.length2())));
+            const double off = (screenFeet + body * along).length();
             if (off < best && world->getLOS(player, actor))
             {
                 best = off;
