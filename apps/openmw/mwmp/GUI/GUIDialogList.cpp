@@ -79,6 +79,7 @@ mwmp::GUIDialogList::GUIDialogList(int id, const std::string &message, const std
 
     mButton->eventMouseButtonClick += MyGUI::newDelegate(this, &GUIDialogList::onOkClicked);
     mListBox->eventListSelectAccept += MyGUI::newDelegate(this, &GUIDialogList::onRowAccepted);
+    mListBox->eventListMouseItemActivate += MyGUI::newDelegate(this, &GUIDialogList::onRowClicked);
     mSearch->eventEditTextChange += MyGUI::newDelegate(this, &GUIDialogList::onSearchChanged);
     mSearch->eventEditSelectAccept += MyGUI::newDelegate(this, &GUIDialogList::onSearchAccepted);
     mSearch->eventKeyButtonPressed += MyGUI::newDelegate(this, &GUIDialogList::onSearchKey);
@@ -224,6 +225,12 @@ void mwmp::GUIDialogList::onRowAccepted(MyGUI::ListBox* /*sender*/, size_t posit
 {
     if (position != MyGUI::ITEM_NONE)
         accept();
+}
+
+void mwmp::GUIDialogList::onRowClicked(MyGUI::ListBox* /*sender*/, size_t /*position*/)
+{
+    // Typing keeps going to the search after a click on a row
+    MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(getDefaultKeyFocus());
 }
 
 void mwmp::GUIDialogList::onSearchChanged(MyGUI::EditBox* /*sender*/)

@@ -35,14 +35,14 @@ namespace
 
     const int sSlotWidth = 150;
     const int sSlotHeight = 32;
-    const int sCenterWidth = 190;
+    const int sCenterWidth = 230;
     const int sCenterHeight = 46;
     const float sRadiusX = 230.f;
     const float sRadiusY = 140.f;
 
     const MyGUI::Colour sNormalColour(0.79f, 0.65f, 0.38f);
     const MyGUI::Colour sSelectedColour(1.f, 0.95f, 0.75f);
-    const float sNormalAlpha = 0.65f;
+    const float sNormalAlpha = 0.85f;
 
     MyGUI::Widget* createBox(int width, int height, MyGUI::TextBox*& text)
     {
