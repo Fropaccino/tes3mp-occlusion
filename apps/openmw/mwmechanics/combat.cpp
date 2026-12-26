@@ -256,7 +256,17 @@ namespace MWMechanics
         MWBase::World *world = MWBase::Environment::get().getWorld();
         const MWWorld::Store<ESM::GameSetting> &gmst = world->getStore().get<ESM::GameSetting>();
 
-        bool validVictim = !victim.isEmpty() && victim.getClass().isActor();
+        /*
+            Start of tes3mp change (minor)
+
+            A projectile that hits a party member lands like one that hit nobody, so an enchantment
+            with an area still works on the enemies around them
+        */
+        bool validVictim = !victim.isEmpty() && victim.getClass().isActor()
+            && !MechanicsHelper::isFriendlyFire(attacker, victim);
+        /*
+            End of tes3mp change (minor)
+        */
 
         float damage = 0.f;
         if (validVictim)

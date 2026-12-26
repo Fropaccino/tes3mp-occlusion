@@ -41,6 +41,10 @@ namespace MechanicsHelper
     //       who isn't mutually allied to you
     bool isTeamMember(const MWWorld::Ptr& playerChecked, const MWWorld::Ptr& playerWithTeam);
 
+    // Whether this would hurt a member of the attacker's party, which only happens in a duel. Attackers can be
+    // players or their summons. Only known when the player of this client is the attacker or the victim.
+    bool isFriendlyFire(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim);
+
     bool getSpellSuccess(std::string spellId, const MWWorld::Ptr& caster);
 
     // Remember who an actor is fighting, replacing a player's previous opponent if it is gone or is another player

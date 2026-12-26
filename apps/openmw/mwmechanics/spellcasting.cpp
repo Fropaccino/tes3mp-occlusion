@@ -149,6 +149,18 @@ namespace MWMechanics
                 MWBase::Environment::get().getWorld()->getStore().get<ESM::MagicEffect>().find (
                 effectIt->mEffectID);
 
+            /*
+                Start of tes3mp addition
+
+                Harmful effects don't work on members of the caster's party, while the others in the
+                same spell do
+            */
+            if ((magicEffect->mData.mFlags & ESM::MagicEffect::Harmful) && MechanicsHelper::isFriendlyFire(caster, target))
+                continue;
+            /*
+                End of tes3mp addition
+            */
+
             // Re-casting a bound equipment effect has no effect if the spell is still active
             if (magicEffect->mData.mFlags & ESM::MagicEffect::NonRecastable && targetSpells.isSpellActive(mId))
             {

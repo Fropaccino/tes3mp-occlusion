@@ -616,6 +616,17 @@ namespace MWClass
         if(otherstats.isDead()) // Can't hit dead actors
             return;
 
+        /*
+            Start of tes3mp addition
+
+            Attacks go past party members without doing anything
+        */
+        if (MechanicsHelper::isFriendlyFire(ptr, victim))
+            return;
+        /*
+            End of tes3mp addition
+        */
+
         if(ptr == MWMechanics::getPlayer())
             MWBase::Environment::get().getWindowManager()->setEnemy(victim);
 
@@ -750,6 +761,17 @@ namespace MWClass
 
     void Npc::onHit(const MWWorld::Ptr &ptr, float damage, bool ishealth, const MWWorld::Ptr &object, const MWWorld::Ptr &attacker, const osg::Vec3f &hitPosition, bool successful) const
     {
+        /*
+            Start of tes3mp addition
+
+            Party members and their summons can't hurt each other
+        */
+        if (MechanicsHelper::isFriendlyFire(attacker, ptr))
+            return;
+        /*
+            End of tes3mp addition
+        */
+
         MWBase::SoundManager *sndMgr = MWBase::Environment::get().getSoundManager();
         MWMechanics::CreatureStats& stats = getCreatureStats(ptr);
         bool wasDead = stats.isDead();

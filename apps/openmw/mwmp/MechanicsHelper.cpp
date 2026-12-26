@@ -1,10 +1,15 @@
+#include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <map>
+#include <sstream>
 
 #include <components/openmw-mp/TimedLog.hpp>
 #include <components/openmw-mp/Utils.hpp>
 
+#include <components/esm/loadmisc.hpp>
 #include <components/misc/rng.hpp>
+#include <components/misc/stringops.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -21,6 +26,7 @@
 #include "../mwrender/animation.hpp"
 
 #include "../mwworld/class.hpp"
+#include "../mwworld/esmstore.hpp"
 #include "../mwworld/inventorystore.hpp"
 
 #include "MechanicsHelper.hpp"
@@ -397,14 +403,89 @@ namespace
         return MWWorld::Ptr();
     }
 
+    std::string getServerRecordName(const std::string& id)
+    {
+        const ESM::Miscellaneous* record = MWBase::Environment::get().getWorld()->getStore()
+            .get<ESM::Miscellaneous>().search(id);
+        return record ? record->mName : std::string();
+    }
+
+    // The server names party members by their account, which is the player's name with the characters replaced that
+    // can't be in a file name (fixFilename in the server's fileHelper.lua)
+    std::string getAccountName(std::string name)
+    {
+        const std::string spaces = " \t\r\n\v\f";
+        const size_t first = name.find_first_not_of(spaces);
+        if (first == std::string::npos)
+            return std::string();
+        name = name.substr(first, name.find_last_not_of(spaces) - first + 1);
+
+        for (char& c : name)
+        {
+            if (c == ':')
+                c = ';';
+            else if (c == '.')
+                c = ',';
+            else if (std::string("<>\"/\\|*?\r\n").find(c) != std::string::npos)
+                c = '_';
+        }
+        return name;
+    }
+
+    // Whether the server's record "mt_party" (see GUI/PartyBars) has this player as a member of our party
+    bool isInOurParty(const std::string& playerName)
+    {
+        const std::string account = getAccountName(playerName);
+        std::istringstream lines(getServerRecordName("mt_party"));
+        std::string line;
+        while (std::getline(lines, line))
+        {
+            int health, magicka, fatigue, nameStart = 0;
+            if (std::sscanf(line.c_str(), "%d,%d,%d,%n", &health, &magicka, &fatigue, &nameStart) == 3 && nameStart > 0
+                && Misc::StringUtils::ciEqual(line.substr(nameStart), account))
+                return true;
+        }
+        return false;
+    }
+
     bool areOpponents(const MWWorld::Ptr& first, const MWWorld::Ptr& second)
     {
+        if (MechanicsHelper::isFriendlyFire(first, second))
+            return false;
+
         MWMechanics::CreatureStats& firstStats = first.getClass().getCreatureStats(first);
         MWMechanics::CreatureStats& secondStats = second.getClass().getCreatureStats(second);
 
         return firstStats.getHitAttemptActorId() == secondStats.getActorId()
             || secondStats.getHitAttemptActorId() == firstStats.getActorId();
     }
+}
+
+bool MechanicsHelper::isFriendlyFire(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim)
+{
+    if (attacker.isEmpty() || victim.isEmpty() || attacker == victim || !attacker.getClass().isActor()
+        || !isAnyPlayer(victim))
+        return false;
+
+    // Creatures on a player's side are their summons. NPCs are left out, because a quest can turn someone who
+    // follows a player against the whole party.
+    MWWorld::Ptr attackingPlayer = attacker;
+    if (!isAnyPlayer(attacker))
+        attackingPlayer = attacker.getClass().isNpc() ? MWWorld::Ptr() : getLeadingPlayer(attacker);
+
+    if (attackingPlayer.isEmpty() || attackingPlayer == victim)
+        return false;
+
+    // Hits between two other players are decided by their own games
+    const MWWorld::Ptr player = MWMechanics::getPlayer();
+    if (attackingPlayer != player && victim != player)
+        return false;
+
+    const DedicatedPlayer* other = PlayerList::getPlayer(attackingPlayer == player ? victim : attackingPlayer);
+
+    // The record "mt_duel" (see GUI/NameTags) has the name of the player we're dueling
+    return other && isInOurParty(other->npc.mName)
+        && !Misc::StringUtils::ciEqual(getServerRecordName("mt_duel"), other->npc.mName);
 }
 
 void MechanicsHelper::recordHitAttempt(const MWWorld::Ptr& actor, const MWWorld::Ptr& opponent)
@@ -609,7 +690,8 @@ void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)
 
     noteFight(attacker, victim);
 
-    if (attack.isHit)
+    // Their game normally doesn't send these, but it can hear about a new party a moment later than ours
+    if (attack.isHit && !isFriendlyFire(attacker, victim))
     {
         bool isRanged = attack.type == attack.RANGED;
 
