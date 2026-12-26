@@ -1014,7 +1014,7 @@ namespace MWGui
             }
             if (shared)
             {
-                shared->setUserString("Caption_Text", shared->getUserString("Caption_Text") + "\n" + caption);
+                shared->setUserString("Caption_TextOneLine", shared->getUserString("Caption_TextOneLine") + "\n" + caption);
                 continue;
             }
 
@@ -1024,8 +1024,8 @@ namespace MWGui
                     MyGUI::IntCoord(0, 0, markerSize, markerSize), MyGUI::Align::Default);
                 markerWidget->setDepth(Global_PartyLayer);
                 markerWidget->setUserString("ToolTipType", "Layout");
-                markerWidget->setUserString("ToolTipLayout", "TextToolTip");
-                markerWidget->setNormalColour(MyGUI::Colour(0.6f, 0.6f, 0.6f));
+                markerWidget->setUserString("ToolTipLayout", "TextToolTipOneLine");
+                markerWidget->setNormalColour(MyGUI::Colour(0.85f, 0.85f, 0.85f));
                 markerWidget->setHoverColour(MyGUI::Colour(1.0f, 1.0f, 1.0f));
                 markerWidget->setNeedMouseFocus(true);
                 markerWidget->eventMouseDrag += MyGUI::newDelegate(this, &MapWindow::onMouseDrag);
@@ -1034,7 +1034,7 @@ namespace MWGui
                 created = true;
             }
             mPartyMarkerWidgets[used]->setPosition(position);
-            mPartyMarkerWidgets[used]->setUserString("Caption_Text", caption);
+            mPartyMarkerWidgets[used]->setUserString("Caption_TextOneLine", caption);
             ++used;
         }
 
@@ -1184,7 +1184,22 @@ namespace MWGui
 
     void MapWindow::notifyPlayerUpdate ()
     {
+        /*
+            Start of tes3mp change (major)
+
+            This also runs when the player only turned or moved less than a pixel of the global map. Don't center it
+            then, so that it can be dragged to party members who are far away.
+        */
+        const MyGUI::IntPoint viewOffset = mGlobalMap->getViewOffset();
+        const MyGUI::IntPoint arrowPosition = mPlayerArrowGlobal->getPosition();
+
         globalMapUpdatePlayer ();
+
+        if (mPlayerArrowGlobal->getPosition() == arrowPosition)
+            mGlobalMap->setViewOffset(viewOffset);
+        /*
+            End of tes3mp change (major)
+        */
 
         setGlobalMapPlayerDir(mLastDirectionX, mLastDirectionY);
     }
