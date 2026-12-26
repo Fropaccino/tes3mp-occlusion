@@ -8,7 +8,7 @@ This client build skips drawing buildings, objects and terrain that are hidden b
 - The World map in your inventory shows your party members live, as red squares. Hold the mouse over one for the name.
 - Look at a claimed chest or crate and you see who claimed it.
 
-**From builds 14 and 15:** 18 emotes (**B** or `/emote`), a trade window, Inspect on players and yourself, mouths that move on voice chat, smoother players, spells on the party bars and journal popups.
+**From builds 14 and 15:** 18 emotes (**B** or `/emote`), a trade window, and Inspect on players and yourself.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
