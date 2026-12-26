@@ -26,6 +26,8 @@
 namespace
 {
     const std::string sEmotesRecord = "mt_emotes";
+    // What this build can show: 1 = popups, the wheel and searchable lists, 2 = also menus with icons (MenuContents.hpp)
+    const std::string sFeatures = "2";
     const size_t sMaxEmotes = 12;
     const float sCheckInterval = 0.5f;
     const float sPi = 3.14159265f;
@@ -80,7 +82,7 @@ void mwmp::EmoteWheel::readEmotes()
         mEmotes.push_back(line);
 
     if (isFirst)
-        Main::get().getGUIController()->sendGuiAnswer(sHelloId, "1");
+        Main::get().getGUIController()->sendGuiAnswer(sHelloId, sFeatures);
 }
 
 void mwmp::EmoteWheel::update(float dt)
