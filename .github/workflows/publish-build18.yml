@@ -1,0 +1,40 @@
+name: Publish tested build 18
+
+# One time: publishes the zip of the tested "Test build" run as build-18, without building again
+on:
+  push:
+    branches: ['publish-build18']
+    paths: ['.github/workflows/publish-build18.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52014703757"
+      TARGET: "499de3793211389d42d06d25f58b1545971541ac"
+      EXE_SHA256: "1bfb06167379c211e1077881b41cb0544ef4705add5e0bdd59a549f3f2d44bb8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 499de3793211389d42d06d25f58b1545971541ac
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 17:
+          - The emote wheel has two rings with every emote and a picture for each.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-18 TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 18)" --notes-file notes.md
