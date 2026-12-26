@@ -63,7 +63,7 @@ namespace
     const float sFadeTime = 1.f;
     const float sGrowTime = 0.25f;
 
-    const int sFontHeight = 15;
+    const int sFontHeight = 16;
     const int sMemberIconSize = 24;
     const int sPingIconSize = 34;
     const int sEdgeX = 90;                      // markers of things out of view stay this far from the screen's edges
@@ -163,7 +163,7 @@ namespace
                 const float groove = clamp(1.f - std::abs(distance + frame) * size / 4.f);
                 const osg::Vec3f colour = (metal * (1.f - inside) + gem * inside) * (1.f - 0.6f * groove) * cover(0.f);
 
-                unsigned char* pixel = image->data(column, row);
+                unsigned char* pixel = image->data(column, size - 1 - row); // OpenGL's first row is the bottom one
                 for (int i = 0; i < 3; ++i)
                     pixel[i] = static_cast<unsigned char>(std::lround(255.f * clamp(colour[i])));
                 pixel[3] = static_cast<unsigned char>(std::lround(255.f * std::max(cover(0.f), 0.8f * cover(outline))));
