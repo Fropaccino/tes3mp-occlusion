@@ -55,6 +55,14 @@ namespace MechanicsHelper
     // Whether an actor following a player is still fighting another player that their leader isn't fighting (anymore)
     bool shouldStopFightingPlayer(const MWWorld::Ptr& actor, const MWWorld::Ptr& target);
 
+    // Remember for a few seconds that there was an attack between these two, if a player or someone on a player's
+    // side is involved, because the combat state of actors run by other clients isn't known here
+    void noteFight(const MWWorld::Ptr& attacker, const MWWorld::Ptr& victim);
+    // Whether an actor that isn't a player is fighting any player, or someone on a player's side
+    bool isEnemyOfPlayers(const MWWorld::Ptr& actor);
+    // Whether two players have been hitting each other on purpose
+    bool arePlayersFighting(const MWWorld::Ptr& first, const MWWorld::Ptr& second);
+
     void processAttack(mwmp::Attack attack, const MWWorld::Ptr& attacker);
     void processCast(mwmp::Cast cast, const MWWorld::Ptr& caster);
 

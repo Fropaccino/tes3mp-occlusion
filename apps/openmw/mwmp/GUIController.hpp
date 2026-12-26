@@ -68,6 +68,9 @@ namespace mwmp
         void updateNameTags(const osg::Camera& camera, float dt);
         void updatePartyBars(float dt);
 
+        /// Something a player nearby said, for the bubble above their head
+        void showChatBubble(const std::string& speaker, const std::string& text, int colour);
+
         void processCustomMessageBoxInput(int pressedButton);
 
         void WM_UpdateVisible(MWGui::GuiMode mode);

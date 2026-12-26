@@ -45,6 +45,20 @@ All other options and their defaults are documented in
 - Object paging caches its occluder settings once instead of reading them
   per chunk on worker threads.
 
+## Chat bubbles and health bars (build 11)
+
+What players nearby say shows in a bubble above their head for a few seconds, if
+the server sends it. Enemies in a fight, and whoever you are dueling, have their
+name, level and health above their head. Turning off the HUD (F11) hides both.
+To turn them off for good or change the distance, add this to `settings.cfg`:
+
+    [Chat Bubbles]
+    enabled = false
+
+    [Health Bars]
+    enabled = false
+    max distance = 3000
+
 ## Party bars (build 9)
 
 The health, magicka and fatigue of the other members of your party are shown in
