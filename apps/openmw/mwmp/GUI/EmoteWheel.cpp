@@ -4,7 +4,6 @@
 #include <cmath>
 #include <functional>
 #include <sstream>
-#include <utility>
 
 #include <MyGUI_Gui.h>
 #include <MyGUI_ImageBox.h>
@@ -12,10 +11,7 @@
 #include <MyGUI_TextBox.h>
 #include <MyGUI_TextIterator.h>
 
-#include <osg/Image>
-#include <osg/Texture2D>
 #include <osg/Vec3f>
-#include <osg/Vec4f>
 
 #include <components/esm/loadmisc.hpp>
 #include <components/myguiplatform/myguitexture.hpp>
@@ -88,13 +84,12 @@ namespace
     };
 
     /// Draws every pixel. The position is that of its middle, with y pointing down the screen.
-    std::unique_ptr<osgMyGUI::OSGTexture> createTexture(int width, int height, const std::function<Paint(float, float)>& draw)
+    void drawTexture(osgMyGUI::OSGTexture& texture, int width, int height, const std::function<Paint(float, float)>& draw)
     {
-        osg::ref_ptr<osg::Image> image = new osg::Image;
-        image->allocateImage(width, height, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+        texture.createManual(width, height, MyGUI::TextureUsage::Static, MyGUI::PixelFormat::R8G8B8A8);
+        unsigned char* pixel = static_cast<unsigned char*>(texture.lock(MyGUI::TextureUsage::Write));
         for (int row = 0; row < height; ++row)
         {
-            unsigned char* pixel = image->data(0, height - 1 - row); // OpenGL's first row is the bottom one
             for (int column = 0; column < width; ++column, pixel += 4)
             {
                 const Paint paint = draw(column + 0.5f, row + 0.5f);
@@ -103,20 +98,18 @@ namespace
                 pixel[3] = static_cast<unsigned char>(255.f * clamp(paint.mAlpha) + 0.5f);
             }
         }
-        osg::ref_ptr<osg::Texture2D> texture = new osg::Texture2D(image);
-        texture->setTextureSize(width, height);
-        texture->setResizeNonPowerOfTwoHint(false);
-        texture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
-        texture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
-        texture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
-        texture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
-        return std::unique_ptr<osgMyGUI::OSGTexture>(new osgMyGUI::OSGTexture(texture.get()));
+        texture.unlock();
     }
 
-    void setTexture(MyGUI::ImageBox* image, osgMyGUI::OSGTexture* texture)
+    /// Give the picture its texture before widgets that belong on top of it are made: MyGUI draws the textures of a
+    /// layer in the order in which they came into use. So the texture also stays the same when it's drawn again.
+    std::unique_ptr<osgMyGUI::OSGTexture> createTexture(MyGUI::ImageBox* image)
     {
-        image->setRenderItemTexture(texture);
+        std::unique_ptr<osgMyGUI::OSGTexture> texture(new osgMyGUI::OSGTexture("", nullptr));
+        drawTexture(*texture, 1, 1, [] (float, float) { return Paint(); });
+        image->setRenderItemTexture(texture.get());
         image->getSubWidgetMain()->_setUVSet(MyGUI::FloatRect(0.f, 0.f, 1.f, 1.f));
+        return texture;
     }
 
     /// Clockwise from the top
@@ -309,7 +302,9 @@ void mwmp::EmoteWheel::createWidgets()
 
     // In the order they are drawn
     mWheel = createImage(mRoot);
+    mWheelTexture = createTexture(mWheel);
     mHighlight = createImage(mRoot);
+    mHighlightTexture = createTexture(mHighlight);
     for (Emote& emote : mEmotes)
     {
         if (!emote.mIcon.empty())
@@ -329,7 +324,8 @@ void mwmp::EmoteWheel::createWidgets()
     mCenterHint->setTextColour(sNormalColour);
     mPointer = createImage(mRoot);
 
-    mPointerTexture = createTexture(32, 32, [] (float x, float y)
+    mPointerTexture = createTexture(mPointer);
+    drawTexture(*mPointerTexture, 32, 32, [] (float x, float y)
     {
         x = x / 16.f - 1.f;
         y = y / 16.f - 1.f;
@@ -339,7 +335,6 @@ void mwmp::EmoteWheel::createWidgets()
         paint.over(osg::Vec3f(1.f, 0.9f, 0.65f) * (0.85f - 0.25f * (x + y)), clamp((0.75f - distance) * 16.f));
         return paint;
     });
-    setTexture(mPointer, mPointerTexture.get());
 }
 
 void mwmp::EmoteWheel::destroyWidgets()
@@ -373,7 +368,7 @@ void mwmp::EmoteWheel::drawWheel()
     const float outer = sOuterRadius * scale;
     const float frame = sFrameWidth * scale;
 
-    std::unique_ptr<osgMyGUI::OSGTexture> texture = createTexture(size, size, [&] (float column, float row)
+    drawTexture(*mWheelTexture, size, size, [&] (float column, float row)
     {
         const float x = column - size / 2.f;
         const float y = row - size / 2.f;
@@ -407,8 +402,6 @@ void mwmp::EmoteWheel::drawWheel()
         drawRim(paint, radius - inner[0], 5.f * scale, light, grain);
         return paint;
     });
-    setTexture(mWheel, texture.get());
-    mWheelTexture = std::move(texture);
 }
 
 void mwmp::EmoteWheel::drawHighlight()
@@ -443,7 +436,7 @@ void mwmp::EmoteWheel::drawHighlight()
         static_cast<int>(std::ceil((right - left) * mSize)) + 4, static_cast<int>(std::ceil((bottom - top) * mSize)) + 4);
 
     const float scale = mSize * mPixels;
-    std::unique_ptr<osgMyGUI::OSGTexture> texture = createTexture(static_cast<int>(std::ceil(coord.width * mPixels)),
+    drawTexture(*mHighlightTexture, static_cast<int>(std::ceil(coord.width * mPixels)),
         static_cast<int>(std::ceil(coord.height * mPixels)), [&] (float column, float row)
     {
         const float x = column + (coord.left - sWheelRadius * mSize) * mPixels;
@@ -463,8 +456,6 @@ void mwmp::EmoteWheel::drawHighlight()
         return paint;
     });
     mHighlight->setCoord(coord);
-    setTexture(mHighlight, texture.get());
-    mHighlightTexture = std::move(texture);
 }
 
 void mwmp::EmoteWheel::placeEmote(const Emote& emote, bool isSelected)
