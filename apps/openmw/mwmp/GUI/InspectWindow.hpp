@@ -39,7 +39,8 @@ namespace mwmp
     /// Looking at another player: their character with everything they wear, their title and their stats.
     ///
     /// The server sends a list with the number sMessageId. Its text has the lines
-    ///   player=<name>, title=, line=<level, race and class>, faction=, about=<their own description>
+    ///   player=<name>, title=, level=, race=<id>, class=<id, or the name of their own class>, faction=,
+    ///   about=<their own description>
     /// and its rows are "<column>\t<name>\t<value>" with the column l (left) or r (right). A row without a value is
     /// a heading. What they wear and their health come from their character in this game.
     class InspectWindow : public MWGui::WindowModal

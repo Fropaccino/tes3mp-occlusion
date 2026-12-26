@@ -69,6 +69,14 @@ namespace
     const float sUpdateInterval = 0.5f;
     const float sRadiansPerPixel = 0.012f;
     const size_t sMaxAboutLines = 4;
+
+    /// The name of a race or class, or the ID itself when it's something else
+    template <class T>
+    std::string getRecordName(const std::string& id)
+    {
+        const T* record = MWBase::Environment::get().getWorld()->getStore().get<T>().search(id);
+        return MyGUI::TextIterator::toTagsString(record ? record->mName : id).asUTF8();
+    }
 }
 
 mwmp::InspectWindow::InspectWindow(osg::Group* sceneRoot)
@@ -124,7 +132,8 @@ void mwmp::InspectWindow::show(const std::string& label, const std::string& data
             top += widget->getHeight();
     };
     place(mTitle, values["title"]);
-    place(mLine, values["line"]);
+    place(mLine, "Level " + values["level"] + " " + getRecordName<ESM::Race>(values["race"]) + " "
+        + getRecordName<ESM::Class>(values["class"]));
     place(mFaction, values["faction"]);
 
     std::string names[2], amounts[2];
