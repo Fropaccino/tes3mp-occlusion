@@ -101,6 +101,8 @@ set(MYGUI_FILES
     tes3mp_login.layout
     tes3mp_login.skin.xml
     tes3mp_menu.layout
+    tes3mp_player_trade.layout
+    tes3mp_inspect.layout
     tes3mp_chat.layout
     tes3mp_chat.skin.xml
     tes3mp_text_input.layout

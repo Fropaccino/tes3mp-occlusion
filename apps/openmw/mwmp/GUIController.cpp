@@ -36,6 +36,8 @@
 #include "GUI/PartyMarkers.hpp"
 #include "GUI/Popups.hpp"
 #include "GUI/EmoteWheel.hpp"
+#include "GUI/PlayerTradeWindow.hpp"
+#include "GUI/InspectWindow.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
@@ -62,6 +64,8 @@ void mwmp::GUIController::cleanUp()
     mPopups.reset();
     mEmoteWheel.reset();
     mMenuWindow.reset();
+    mTradeWindow.reset();
+    mInspectWindow.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -107,6 +111,31 @@ void mwmp::GUIController::setChatVisible(bool chatVisible)
 
 void mwmp::GUIController::showDialogList(const mwmp::BasePlayer::GUIMessageBox &guiMessageBox)
 {
+    if (guiMessageBox.id == PlayerTradeWindow::sMessageId || guiMessageBox.id == InspectWindow::sMessageId)
+    {
+        if (mMenuWindow)
+            mMenuWindow->closeIfAnswered();
+        MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+        if (guiMessageBox.id == PlayerTradeWindow::sMessageId)
+        {
+            if (!mTradeWindow)
+                mTradeWindow.reset(new PlayerTradeWindow);
+            const auto mode = static_cast<MWGui::GuiMode>(GM_TES3MP_PlayerTrade);
+            if (mTradeWindow->show(guiMessageBox.label, guiMessageBox.data) && !windowManager->containsMode(mode))
+                windowManager->pushGuiMode(mode);
+        }
+        else
+        {
+            if (!mInspectWindow)
+                mInspectWindow.reset(new InspectWindow(mSceneRoot));
+            mInspectWindow->show(guiMessageBox.label, guiMessageBox.data);
+            const auto mode = static_cast<MWGui::GuiMode>(GM_TES3MP_Inspect);
+            if (!windowManager->containsMode(mode))
+                windowManager->pushGuiMode(mode);
+        }
+        return;
+    }
+
     if (!mMenuWindow)
         mMenuWindow.reset(new MenuWindow);
     mMenuWindow->show(guiMessageBox.id, MenuContents(guiMessageBox.label, guiMessageBox.data));

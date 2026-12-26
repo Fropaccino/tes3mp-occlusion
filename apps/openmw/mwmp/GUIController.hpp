@@ -14,6 +14,7 @@
 namespace osg
 {
     class Camera;
+    class Group;
 }
 
 namespace MWGui
@@ -36,6 +37,8 @@ namespace mwmp
     class PartyMarkers;
     class Popups;
     class EmoteWheel;
+    class PlayerTradeWindow;
+    class InspectWindow;
     class GUIController
     {
     public:
@@ -43,7 +46,9 @@ namespace mwmp
         {
             GM_VR_MetaMenu = MWGui::GM_QuickKeysMenu + 1, // Put this dummy GuiMode here because it's used in VR
             GM_TES3MP_InputBox,
-            GM_TES3MP_ListBox
+            GM_TES3MP_ListBox,
+            GM_TES3MP_PlayerTrade,
+            GM_TES3MP_Inspect
 
         };
         GUIController();
@@ -53,6 +58,9 @@ namespace mwmp
         void refreshGuiMode(MWGui::GuiMode guiMode);
 
         void setupChat();
+
+        /// Where the pictures of characters in windows are drawn from
+        void setSceneRoot(osg::Group* sceneRoot) { mSceneRoot = sceneRoot; }
 
         void printChatMessage(std::string &msg);
         void setChatVisible(bool chatVisible);
@@ -115,6 +123,9 @@ namespace mwmp
         std::unique_ptr<Popups> mPopups;
         std::unique_ptr<EmoteWheel> mEmoteWheel;
         std::unique_ptr<MenuWindow> mMenuWindow;
+        std::unique_ptr<PlayerTradeWindow> mTradeWindow;
+        std::unique_ptr<InspectWindow> mInspectWindow;
+        osg::Group* mSceneRoot = nullptr;
         int keySay;
         int keyChatMode;
 

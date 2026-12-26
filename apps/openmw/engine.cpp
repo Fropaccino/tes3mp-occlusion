@@ -1163,6 +1163,7 @@ void OMW::Engine::go()
         Handle post-initialization for multiplayer classes
     */
     mwmp::Main::postInit();
+    mwmp::Main::get().getGUIController()->setSceneRoot(mViewer->getSceneData()->asGroup());
     /*
         End of tes3mp addition
     */

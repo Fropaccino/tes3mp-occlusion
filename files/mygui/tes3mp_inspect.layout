@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- Looking at another player (InspectWindow.cpp) -->
+<MyGUI type="Layout">
+    <Widget type="Window" skin="MW_Window" layer="Windows" position="0 0 700 540" name="_Main">
+        <Property key="Visible" value="false"/>
+
+        <!-- Their character -->
+        <Widget type="Widget" skin="MW_Box" position="4 4 246 460" align="Left VStretch">
+            <Widget type="ImageBox" skin="ImageBox" position="8 3 228 454" align="Center VStretch" name="Picture"/>
+            <Widget type="TextBox" skin="SandText" position="8 200 230 60" align="Center" name="NoPicture">
+                <Property key="Caption" value="Too far away to see"/>
+                <Property key="TextAlign" value="Center"/>
+                <Property key="NeedMouse" value="false"/>
+            </Widget>
+        </Widget>
+
+        <!-- Who they are -->
+        <Widget type="TextBox" skin="SandBrightText" position="262 4 416 20" align="Left Top" name="Name">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="262 24 416 18" align="Left Top" name="Title">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="262 42 416 18" align="Left Top" name="Line">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="262 60 416 18" align="Left Top" name="Faction">
+            <Property key="TextAlign" value="Left VCenter"/>
+        </Widget>
+        <Widget type="MWDynamicStat" skin="MW_DynamicStat_Red" position="262 86 204 18" align="Left Top" name="Health"/>
+        <Widget type="MWDynamicStat" skin="MW_DynamicStat_Blue" position="262 106 204 18" align="Left Top" name="Magicka"/>
+        <Widget type="MWDynamicStat" skin="MW_DynamicStat_Green" position="262 126 204 18" align="Left Top" name="Fatigue"/>
+
+        <!-- What they wear -->
+        <Widget type="ItemView" skin="MW_ItemView" position="258 152 422 92" align="Left Top" name="Gear"/>
+
+        <!-- Attributes and best skills -->
+        <Widget type="Widget" skin="MW_Box" position="258 250 208 172" align="Left Top">
+            <Widget type="TextBox" skin="SandText" position="8 4 150 166" align="Left Top" name="LeftNames">
+                <Property key="TextAlign" value="Left Top"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" position="150 4 50 166" align="Left Top" name="LeftValues">
+                <Property key="TextAlign" value="Right Top"/>
+            </Widget>
+        </Widget>
+        <Widget type="Widget" skin="MW_Box" position="472 250 208 172" align="Left Top">
+            <Widget type="TextBox" skin="SandText" position="8 4 150 166" align="Left Top" name="RightNames">
+                <Property key="TextAlign" value="Left Top"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" position="120 4 80 166" align="Left Top" name="RightValues">
+                <Property key="TextAlign" value="Right Top"/>
+            </Widget>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="262 428 416 76" align="Left Top" name="About">
+            <Property key="TextAlign" value="Left Top"/>
+        </Widget>
+
+        <Widget type="HBox" position="4 474 676 28" align="Bottom HStretch">
+            <Widget type="AutoSizedTextBox" skin="SandText">
+                <Property key="Caption" value="Drag the picture to turn them."/>
+            </Widget>
+            <Widget type="Spacer"/>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="CloseButton">
+                <Property key="Caption" value="#{sClose}"/>
+                <Property key="NeedKey" value="false"/>
+            </Widget>
+        </Widget>
+    </Widget>
+</MyGUI>
