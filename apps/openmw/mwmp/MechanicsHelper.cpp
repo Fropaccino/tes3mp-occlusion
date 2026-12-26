@@ -372,6 +372,30 @@ namespace
     {
         return ptr == MWMechanics::getPlayer() || mwmp::PlayerList::isDedicatedPlayer(ptr);
     }
+
+    // Get the player that an actor is following or escorting, if any
+    MWWorld::Ptr getLeadingPlayer(const MWWorld::Ptr& actor)
+    {
+        for (const auto& package : actor.getClass().getCreatureStats(actor).getAiSequence())
+        {
+            if (package->sideWithTarget())
+            {
+                const MWWorld::Ptr leader = package->getTarget();
+                return !leader.isEmpty() && isAnyPlayer(leader) ? leader : MWWorld::Ptr();
+            }
+        }
+
+        return MWWorld::Ptr();
+    }
+
+    bool areOpponents(const MWWorld::Ptr& first, const MWWorld::Ptr& second)
+    {
+        MWMechanics::CreatureStats& firstStats = first.getClass().getCreatureStats(first);
+        MWMechanics::CreatureStats& secondStats = second.getClass().getCreatureStats(second);
+
+        return firstStats.getHitAttemptActorId() == secondStats.getActorId()
+            || secondStats.getHitAttemptActorId() == firstStats.getActorId();
+    }
 }
 
 void MechanicsHelper::recordHitAttempt(const MWWorld::Ptr& actor, const MWWorld::Ptr& opponent)
@@ -447,30 +471,28 @@ void MechanicsHelper::expireHitAttempt(const MWWorld::Ptr& player)
         stats.setHitAttemptActorId(-1);
 }
 
+bool MechanicsHelper::isDedicatedActorFighting(const MWWorld::Ptr& actor, const MWWorld::Ptr& victim)
+{
+    if (!mwmp::Main::get().getCellController()->isDedicatedActor(actor))
+        return false;
+
+    const MWWorld::Ptr leader = getLeadingPlayer(actor);
+
+    return leader.isEmpty() || (leader != victim && areOpponents(leader, victim));
+}
+
 bool MechanicsHelper::shouldStopFightingPlayer(const MWWorld::Ptr& actor, const MWWorld::Ptr& target)
 {
     if (!isAnyPlayer(target))
         return false;
 
-    for (const auto& package : actor.getClass().getCreatureStats(actor).getAiSequence())
-    {
-        if (!package->sideWithTarget())
-            continue;
+    const MWWorld::Ptr leader = getLeadingPlayer(actor);
 
-        const MWWorld::Ptr leader = package->getTarget();
+    if (leader.isEmpty() || leader == target)
+        return false;
 
-        if (leader.isEmpty() || leader == target || !isAnyPlayer(leader))
-            return false;
-
-        MWMechanics::CreatureStats& leaderStats = leader.getClass().getCreatureStats(leader);
-        MWMechanics::CreatureStats& targetStats = target.getClass().getCreatureStats(target);
-        const int targetOpponent = targetStats.getHitAttemptActorId();
-
-        return leaderStats.getHitAttemptActorId() != targetStats.getActorId() && targetOpponent != leaderStats.getActorId()
-            && targetOpponent != actor.getClass().getCreatureStats(actor).getActorId();
-    }
-
-    return false;
+    return !areOpponents(leader, target) && target.getClass().getCreatureStats(target).getHitAttemptActorId() !=
+        actor.getClass().getCreatureStats(actor).getActorId();
 }
 
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)

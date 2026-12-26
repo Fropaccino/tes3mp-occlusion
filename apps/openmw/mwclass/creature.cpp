@@ -463,7 +463,8 @@ namespace MWClass
             // First handle the attacked actor
             if ((statsAttacker.getAiSequence().isInCombat(ptr)
                     || attacker == MWMechanics::getPlayer()
-                    || mwmp::PlayerList::isDedicatedPlayer(attacker))
+                    || mwmp::PlayerList::isDedicatedPlayer(attacker)
+                    || MechanicsHelper::isDedicatedActorFighting(attacker, ptr))
                 && !MechanicsHelper::isTeamMember(attacker, ptr))
                 MechanicsHelper::recordHitAttempt(ptr, attacker);
 
