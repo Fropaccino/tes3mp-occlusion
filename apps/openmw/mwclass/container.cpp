@@ -13,6 +13,7 @@
 */
 
 #include <components/esm/loadcont.hpp>
+#include <components/esm/loadmisc.hpp>
 #include <components/esm/containerstate.hpp>
 #include <components/settings/settings.hpp>
 
@@ -42,6 +43,31 @@
 
 #include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/npcstats.hpp"
+
+/*
+    Start of tes3mp addition
+
+    The server sends a miscellaneous item record for every container that a player has claimed: the id is
+    "mt_claim_<refNum>_<cell>" and the name is the player. The name is empty once the container is given up.
+*/
+namespace
+{
+    std::string getClaimedBy(const MWWorld::ConstPtr& ptr)
+    {
+        // Only containers from the game's own data can be claimed
+        if (!ptr.isInCell() || ptr.getCellRef().getMpNum() != 0)
+            return std::string();
+
+        const std::string id = "mt_claim_" + std::to_string(ptr.getCellRef().getRefNum().mIndex) + "_"
+            + ptr.getCell()->getCell()->getShortDescription();
+        const ESM::Miscellaneous* record = MWBase::Environment::get().getWorld()->getStore()
+            .get<ESM::Miscellaneous>().search(id);
+        return record ? record->mName : std::string();
+    }
+}
+/*
+    End of tes3mp addition
+*/
 
 namespace MWClass
 {
@@ -326,6 +352,18 @@ namespace MWClass
             text += "\n#{sUnlocked}";
         if (ptr.getCellRef().getTrap() != "")
             text += "\n#{sTrapped}";
+
+        /*
+            Start of tes3mp addition
+
+            Tell whose container this is if a player has claimed it
+        */
+        const std::string claimedBy = getClaimedBy(ptr);
+        if (!claimedBy.empty())
+            text += "\nClaimed by " + MyGUI::TextIterator::toTagsString(claimedBy);
+        /*
+            End of tes3mp addition
+        */
 
         if (MWBase::Environment::get().getWindowManager()->getFullHelp())
         {   text += MWGui::ToolTips::getCellRefString(ptr.getCellRef());
