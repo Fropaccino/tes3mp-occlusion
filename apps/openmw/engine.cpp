@@ -1261,6 +1261,15 @@ void OMW::Engine::go()
             {
                 Log(Debug::Error) << "Error in party bars: " << e.what();
             }
+            try
+            {
+                mwmp::Main::get().getGUIController()->updatePopups(dt);
+                mwmp::Main::get().getGUIController()->updateEmoteWheel(dt);
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Error) << "Error in popups or emote wheel: " << e.what();
+            }
             /*
                 End of tes3mp addition
             */

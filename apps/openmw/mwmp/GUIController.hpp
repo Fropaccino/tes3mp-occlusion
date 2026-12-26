@@ -28,6 +28,8 @@ namespace mwmp
     class GUIChat;
     class NameTags;
     class PartyBars;
+    class Popups;
+    class EmoteWheel;
     class GUIController
     {
     public:
@@ -67,6 +69,14 @@ namespace mwmp
         /// Names and titles above the other players' heads; call it when the camera has been updated for this frame
         void updateNameTags(const osg::Camera& camera, float dt);
         void updatePartyBars(float dt);
+        void updatePopups(float dt);
+        void updateEmoteWheel(float dt);
+
+        /// Null until the player is in the game
+        EmoteWheel* getEmoteWheel() { return mEmoteWheel.get(); }
+
+        /// Sends what the player picked in a box or list to the server, with the number the server gave that box
+        void sendGuiAnswer(int boxId, const std::string& answer);
 
         void processCustomMessageBoxInput(int pressedButton);
 
@@ -84,10 +94,15 @@ namespace mwmp
         GUIChat *mChat;
         std::unique_ptr<NameTags> mNameTags;
         std::unique_ptr<PartyBars> mPartyBars;
+        std::unique_ptr<Popups> mPopups;
+        std::unique_ptr<EmoteWheel> mEmoteWheel;
         int keySay;
         int keyChatMode;
 
-        long id;
+        // Of the box on the screen. Another message can arrive before the player answers it.
+        int mCustomMessageBoxId = -1;
+        int mInputBoxId = -1;
+        int mInputBoxType = -1;
         TextInputDialog *mInputBox;
         GUIDialogList *mListBox;
         void onInputBoxDone(MWGui::WindowBase* parWindow);

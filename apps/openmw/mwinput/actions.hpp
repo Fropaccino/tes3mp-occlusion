@@ -73,6 +73,8 @@ namespace MWInput
         A_ZoomIn,
         A_ZoomOut,
 
+        A_EmoteWheel,               // Shows the emotes while held (multiplayer)
+
         A_Last                      // Marker for the last item
     };
 }

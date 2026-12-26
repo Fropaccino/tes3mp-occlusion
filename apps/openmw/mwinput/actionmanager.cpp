@@ -14,6 +14,7 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/LocalPlayer.hpp"
 #include "../mwmp/GUIController.hpp"
+#include "../mwmp/GUI/EmoteWheel.hpp"
 /*
     End of tes3mp addition
 */
@@ -59,6 +60,17 @@ namespace MWInput
 
     void ActionManager::update(float dt, bool triedToMove)
     {
+        /*
+            Start of tes3mp addition
+
+            The emote wheel is open for as long as its key is held
+        */
+        if (mwmp::EmoteWheel* emoteWheel = mwmp::Main::get().getGUIController()->getEmoteWheel())
+            emoteWheel->setKeyHeld(mBindingsManager->actionIsActive(A_EmoteWheel));
+        /*
+            End of tes3mp addition
+        */
+
         // Disable movement in Gui mode
         if (MWBase::Environment::get().getWindowManager()->isGuiMode()
             || MWBase::Environment::get().getStateManager()->getState() != MWBase::StateManager::State_Running)

@@ -15,6 +15,18 @@
 
 #include "../mwworld/player.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "../mwmp/Main.hpp"
+#include "../mwmp/GUIController.hpp"
+#include "../mwmp/GUI/EmoteWheel.hpp"
+/*
+    End of tes3mp addition
+*/
+
 #include "actions.hpp"
 #include "bindingsmanager.hpp"
 #include "sdlmappings.hpp"
@@ -88,6 +100,21 @@ namespace MWInput
             MWBase::Environment::get().getWindowManager()->setCursorActive(true);
         }
 
+        /*
+            Start of tes3mp addition
+
+            While the emote wheel is open, the mouse picks an emote instead of looking around
+        */
+        mwmp::EmoteWheel* emoteWheel = mwmp::Main::get().getGUIController()->getEmoteWheel();
+        if (emoteWheel && emoteWheel->isOpen())
+        {
+            emoteWheel->mouseMoved(arg.xrel, arg.yrel);
+            return;
+        }
+        /*
+            End of tes3mp addition
+        */
+
         if (mMouseLookEnabled && !input->controlsDisabled())
         {
             MWBase::World* world = MWBase::Environment::get().getWorld();
@@ -147,6 +174,22 @@ namespace MWInput
         MWBase::InputManager* input = MWBase::Environment::get().getInputManager();
         input->setJoystickLastUsed(false);
         bool guiMode = false;
+
+        /*
+            Start of tes3mp addition
+
+            Clicks don't attack while the emote wheel is open; the right mouse button closes it
+        */
+        mwmp::EmoteWheel* emoteWheel = mwmp::Main::get().getGUIController()->getEmoteWheel();
+        if (emoteWheel && emoteWheel->isOpen())
+        {
+            if (id == SDL_BUTTON_RIGHT)
+                emoteWheel->cancel();
+            return;
+        }
+        /*
+            End of tes3mp addition
+        */
 
         if (id == SDL_BUTTON_LEFT || id == SDL_BUTTON_RIGHT) // MyGUI only uses these mouse events
         {
