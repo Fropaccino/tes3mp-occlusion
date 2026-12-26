@@ -129,6 +129,9 @@ namespace mwmp
 
         void sendPosition();
         ESM::Position lastSentPosition;
+        // When the frame that moved the player to their current position began, and when the current one did
+        double positionTime;
+        double frameTime;
 
     };
 }

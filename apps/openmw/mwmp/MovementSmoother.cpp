@@ -124,7 +124,9 @@ namespace mwmp
             const uint32_t passed = (sentMilliseconds + sClockRange - mLastSent) % sClockRange;
             sample.mTime = mSamples.back().mTime + passed / 1000.0;
 
-            if (passed == 0)
+            const bool isTeleport = getSquaredDistance(mSamples.back().mPosition, position) > sTeleportDistance * sTeleportDistance;
+
+            if (passed == 0 && !isTeleport)
             {
                 mSamples.back() = sample;
                 mReceivedSinceUpdate = true;
@@ -134,7 +136,7 @@ namespace mwmp
             const Sample last = mSamples.back();
             const double gap = sample.mTime - last.mTime;
 
-            if (getSquaredDistance(last.mPosition, position) > sTeleportDistance * sTeleportDistance)
+            if (isTeleport)
                 clear();
             // Nothing is sent while a player stands still, so they only started moving just before this packet
             else if (gap > (isIdle(last.mDirection) ? 0.12 : 0.5))
@@ -252,7 +254,7 @@ namespace mwmp
 
         evaluate(mPlayTime, position, direction);
 
-        const float fade = std::exp(-dt * 8.f);
+        const float fade = std::exp(-dt * 5.f);
         for (int i = 0; i < 3; ++i)
         {
             mCorrection[i] *= fade;
