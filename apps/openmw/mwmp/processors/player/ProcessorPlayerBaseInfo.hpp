@@ -24,6 +24,8 @@ namespace mwmp
                 if (isRequest())
                 {
                     LOG_APPEND(TimedLog::LOG_INFO, "- Requesting info");
+                    // The packet may still hold another player who joined at the same moment
+                    packet.setPlayer(player);
                     packet.Send(serverAddr);
                 }
                 else
