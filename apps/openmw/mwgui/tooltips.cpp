@@ -20,6 +20,17 @@
 #include "../mwmechanics/spellutil.hpp"
 #include "../mwmechanics/actorutil.hpp"
 
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "../mwmp/Main.hpp"
+#include "../mwmp/GUIController.hpp"
+/*
+    End of tes3mp addition
+*/
+
 #include "mapwindow.hpp"
 #include "inventorywindow.hpp"
 
@@ -304,7 +315,15 @@ namespace MWGui
         }
         else
         {
-            if (!mFocusObject.isEmpty())
+            /*
+                Start of tes3mp change (minor)
+
+                Leave out the box with the name of someone who already has their name above their head
+            */
+            if (!mFocusObject.isEmpty() && !mwmp::Main::get().getGUIController()->hasNameTag(mFocusObject))
+            /*
+                End of tes3mp change (minor)
+            */
             {
                 MyGUI::IntSize tooltipSize = getToolTipViaPtr(mFocusObject.getRefData().getCount(), true, checkOwned());
 

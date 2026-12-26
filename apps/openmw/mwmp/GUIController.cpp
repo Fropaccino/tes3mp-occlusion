@@ -240,6 +240,11 @@ void mwmp::GUIController::showChatBubble(const std::string& speaker, const std::
         mNameTags->addMessage(speaker, text, colour);
 }
 
+bool mwmp::GUIController::hasNameTag(const MWWorld::Ptr& ptr) const
+{
+    return mNameTags && mNameTags->isShowing(ptr);
+}
+
 void mwmp::GUIController::updatePartyBars(float dt)
 {
     if (mChat == nullptr)

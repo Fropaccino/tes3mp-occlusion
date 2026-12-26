@@ -1,15 +1,18 @@
-**Game build 10: TES3MP 0.8.1 + occlusion culling**
+**Game build 11: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
-This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles and party bars only show with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
+This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 10:** summoned creatures reliably help you in fights again, and no longer attack a friend who hit you by accident. Other players no longer fall down on your screen when they run out of stamina.
+**New in build 11:**
+- See where your party is, with the distance, even behind walls. Press **G** to ping a spot, enemy or thing for them.
+- What people say shows in a bubble above their head. Enemies in a fight have a name, level and health bar.
+- Hold **B** for the emote wheel. Achievements pop up on screen. Long lists have a search box.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
 
-**Installed the game with the launcher?** If you already have this build, press **Play** and the launcher updates it. If not, click **Install game**, then **Update**. You don't need the steps below.
+**Installed the game with the launcher?** The launcher installs this by itself while it's open and the game is closed. You don't need the steps below.
 
 **Install by hand**
 1. Close the game and the launcher.
