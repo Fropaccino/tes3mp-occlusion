@@ -12,12 +12,13 @@ namespace mwmp
     ///   title=, icon=, text=, note=, progress=<0 to 100>, progresstext=
     /// text= and note= can come more than once, for more than one line.
     ///
-    /// An icon is a file under Data Files\\icons, or "item:<id>" or "spell:<id>" for the icon of an item or spell.
+    /// An icon is a file under Data Files/icons, or "item:<id>" or "spell:<id>" for the icon of an item or spell.
     ///
     /// Each row has tab-separated fields: kind, icon, name, description, text on the right, progress. All but the
     /// kind and the name can be empty. The kinds are:
     ///   r  a row to pick              d  the same, darker (something they don't have yet)
-    ///   i  a line of text             b  a button at the bottom
+    ///   i  a row that's only to read  n  the same, darker
+    ///   b  a button at the bottom
     ///   s  starts a section, which gets a tab on the left; the rows below belong to it
     ///
     /// The answer is the number of the picked row, counted from 0 over all lines. A row "mt_list:<kind>" stands for
@@ -29,9 +30,8 @@ namespace mwmp
     {
         struct Row
         {
-            enum Kind { Pick, Dim, Text };
-
-            Kind mKind = Pick;
+            bool mCanPick = true;
+            bool mIsDim = false;
             std::string mIcon;
             std::string mName;
             std::string mDescription;

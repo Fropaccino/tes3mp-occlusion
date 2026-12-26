@@ -372,7 +372,6 @@ void mwmp::MenuWindow::updateShownRows()
 {
     mShownRows.clear();
     int top = 0;
-    bool hasRowsToPick = false;
     for (size_t i = 0; i < mContents->mRows.size(); ++i)
     {
         const MenuContents::Row& row = mContents->mRows[i];
@@ -381,19 +380,17 @@ void mwmp::MenuWindow::updateShownRows()
             if (row.mSection >= 0 && row.mSection != mSection)
                 continue;
         }
-        else if (row.mKind == MenuContents::Row::Text || !std::all_of(mSearchWords.begin(), mSearchWords.end(),
+        else if (!std::all_of(mSearchWords.begin(), mSearchWords.end(),
             [&] (const std::string& word) { return row.mSearchText.find(word) != std::string::npos; }))
             continue;
 
         mShownRows.push_back({ i, top });
         top += mRowLayouts[i].mHeight;
-        hasRowsToPick = hasRowsToPick || row.mKind != MenuContents::Row::Text;
     }
 
     mNothingFound->setVisible(mShownRows.empty() && !mSearchWords.empty());
 
-    // While searching, Enter picks the first match
-    mSelected = !mSearchWords.empty() && hasRowsToPick ? 0 : -1;
+    mSelected = -1;
 
     const int hidden = std::max(0, getRowsHeight() - mRowView->getHeight());
     mScrollBar->setVisible(hidden > 0);
@@ -406,6 +403,10 @@ void mwmp::MenuWindow::updateShownRows()
 
     drawSections();
     scrollTo(0);
+
+    // While searching, Enter picks the first match
+    if (!mSearchWords.empty())
+        moveSelection(1);
 }
 
 int mwmp::MenuWindow::getRowsHeight() const
@@ -454,7 +455,6 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
     const RowLayout& layout = mRowLayouts[shown.mIndex];
     const int number = static_cast<int>(&shown - mShownRows.data());
     const int width = mRowView->getWidth();
-    const bool isDim = row.mKind == MenuContents::Row::Dim;
 
     widgets.mRoot->setUserData(number);
     widgets.mRoot->setCoord(0, shown.mTop - mScroll, width, layout.mHeight);
@@ -462,11 +462,11 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
 
     widgets.mHighlight->setCoord(0, 0, width, layout.mHeight);
     widgets.mHighlight->setAlpha(sSelectedAlpha);
-    widgets.mHighlight->setVisible(number == mSelected && row.mKind != MenuContents::Row::Text);
+    widgets.mHighlight->setVisible(number == mSelected && row.mCanPick);
 
     setIcon(widgets.mIcon, row.mIcon);
     widgets.mIcon->setCoord(sRowSidePadding, (layout.mHeight - sRowIconSize) / 2, sRowIconSize, sRowIconSize);
-    widgets.mIcon->setAlpha(isDim ? sDimIconAlpha : 1.f);
+    widgets.mIcon->setAlpha(row.mIsDim ? sDimIconAlpha : 1.f);
 
     const bool hasRight = !row.mRight.empty() || row.mProgress >= 0;
     const int left = row.mIcon.empty() ? sRowSidePadding : 2 * sRowSidePadding + sRowIconSize;
@@ -476,11 +476,11 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
 
     widgets.mName->setCaption(row.mName);
     widgets.mName->setCoord(left, textTop, textWidth, layout.mNameHeight);
-    widgets.mName->setTextColour(isDim ? sDimColour : row.mDescription.empty() ? sNormalColour : sNameColour);
+    widgets.mName->setTextColour(row.mIsDim ? sDimColour : row.mDescription.empty() ? sNormalColour : sNameColour);
     widgets.mDescription->setVisible(descriptionHeight > 0);
     widgets.mDescription->setCaption(row.mDescription);
     widgets.mDescription->setCoord(left, textTop + layout.mNameHeight, textWidth, descriptionHeight);
-    widgets.mDescription->setTextColour(isDim ? sDimColour : sDescriptionColour);
+    widgets.mDescription->setTextColour(row.mIsDim ? sDimColour : sDescriptionColour);
 
     const int rightHeight = (row.mRight.empty() ? 0 : sLineHeight) + (row.mProgress < 0 ? 0 : sRowBarHeight);
     const int rightTop = (layout.mHeight - rightHeight) / 2;
@@ -488,14 +488,14 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
     widgets.mRight->setVisible(!row.mRight.empty());
     widgets.mRight->setCaption(row.mRight);
     widgets.mRight->setCoord(rightLeft, rightTop, sRightWidth, sLineHeight);
-    widgets.mRight->setTextColour(isDim ? sDimColour : sDescriptionColour);
+    widgets.mRight->setTextColour(row.mIsDim ? sDimColour : sDescriptionColour);
     setProgress(widgets.mProgress, row.mProgress);
     widgets.mProgress->setCoord(rightLeft, rightTop + rightHeight - sRowBarHeight, sRightWidth, sRowBarHeight);
 }
 
 bool mwmp::MenuWindow::canPick(size_t shownRow) const
 {
-    return mContents->mRows[mShownRows[shownRow].mIndex].mKind != MenuContents::Row::Text;
+    return mContents->mRows[mShownRows[shownRow].mIndex].mCanPick;
 }
 
 void mwmp::MenuWindow::moveSelection(int distance)
@@ -506,7 +506,11 @@ void mwmp::MenuWindow::moveSelection(int distance)
     while (target >= 0 && target < count && !canPick(target))
         target += step;
     if (target < 0 || target >= count)
+    {
+        // Nothing more to pick that way, but there can be more to read
+        scrollTo(mScroll + distance * (sRowIconSize + 2 * sRowPadding));
         return;
+    }
 
     mSelected = target;
     const ShownRow& row = mShownRows[target];

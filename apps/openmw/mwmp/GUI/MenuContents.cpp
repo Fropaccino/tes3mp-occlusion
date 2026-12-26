@@ -175,7 +175,8 @@ void mwmp::MenuContents::readRow(const std::string& line, const std::string& ans
     else
     {
         Row row;
-        row.mKind = kind == "i" ? Row::Text : kind == "d" ? Row::Dim : Row::Pick;
+        row.mCanPick = kind != "i" && kind != "n";
+        row.mIsDim = kind == "d" || kind == "n";
         row.mIcon = readIcon(fields[1]);
         row.mName = fields[2];
         row.mDescription = fields[3];
