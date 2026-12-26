@@ -1791,6 +1791,14 @@ namespace MWWorld
                     mwmp::PlayerList::getPlayer(actor) : nullptr;
                 if (dedicatedPlayer == nullptr || !dedicatedPlayer->applySmoothedPosition())
                     moveObject(actor, position.x(), position.y(), position.z(), false, false);
+                if (dedicatedPlayer != nullptr)
+                {
+                    static FILE* log = fopen("movelog.txt", "w");
+                    const ESM::Position& p = dedicatedPlayer->getPtr().getRefData().getPosition();
+                    fprintf(log, "%.4f %.2f %.2f %.2f %.4f %.2f %.2f\n", osg::Timer::instance()->time_s(), p.pos[0], p.pos[1], p.pos[2], p.rot[2],
+                        dedicatedPlayer->position.pos[0], dedicatedPlayer->position.pos[1]);
+                    fflush(log);
+                }
                 /*
                     End of tes3mp change (minor)
                 */
