@@ -1,5 +1,8 @@
 #include "mapwindow.hpp"
 
+#include <cstdio>
+#include <sstream>
+
 #include <osg/Texture2D>
 
 #include <MyGUI_ScrollView.h>
@@ -23,6 +26,7 @@
 */
 
 #include <components/esm/globalmap.hpp>
+#include <components/esm/loadmisc.hpp>
 #include <components/esm/esmwriter.hpp>
 #include <components/settings/settings.hpp>
 #include <components/myguiplatform/myguitexture.hpp>
@@ -57,10 +61,11 @@ namespace
 
     enum GlobalMapWidgetDepth
     {
-        Global_CompassLayer = 0,
-        Global_MarkerLayer = 1,
-        Global_ExploreOverlayLayer = 2,
-        Global_MapLayer = 3
+        Global_PartyLayer = 0,
+        Global_CompassLayer = 1,
+        Global_MarkerLayer = 2,
+        Global_ExploreOverlayLayer = 3,
+        Global_MapLayer = 4
     };
 
 
@@ -710,6 +715,7 @@ namespace MWGui
         , mEventBoxGlobal(nullptr)
         , mEventBoxLocal(nullptr)
         , mGlobalMapRender(new MWRender::GlobalMap(localMapRender->getRoot(), workQueue))
+        , mPartyMarkersTimer(0.f)
         , mEditNoteDialog()
     {
         static bool registered = false;
@@ -922,7 +928,129 @@ namespace MWGui
     {
         LocalMapBase::onFrame(dt);
         NoDrop::onFrame(dt);
+
+        /*
+            Start of tes3mp addition
+
+            Keep the party members on the global map up to date
+        */
+        mPartyMarkersTimer += dt;
+        if (mPartyMarkersTimer >= 0.25f)
+        {
+            mPartyMarkersTimer = 0.f;
+            updatePartyMarkers();
+        }
+        /*
+            End of tes3mp addition
+        */
     }
+
+    /*
+        Start of tes3mp addition
+
+        Show where the other members of the player's party are on the global map, with the same red squares as the
+        players on the local map.
+
+        The server sends them as the name of the miscellaneous item record "mt_partymap", with one line per member:
+        "<x>,<y>,<down>,<player name>|<interior they are in, if any>". For someone in an interior, the position is
+        where they went in. Clients that don't know about the record are unaffected.
+    */
+    void MapWindow::clearPartyMarkers()
+    {
+        for (MyGUI::Widget* widget : mPartyMarkerWidgets)
+            MyGUI::Gui::getInstance().destroyWidget(widget);
+        mPartyMarkerWidgets.clear();
+        mPartyMarkersText.clear();
+    }
+
+    void MapWindow::updatePartyMarkers()
+    {
+        const ESM::Miscellaneous* record = MWBase::Environment::get().getWorld()->getStore()
+            .get<ESM::Miscellaneous>().search("mt_partymap");
+        const std::string text = record ? record->mName : std::string();
+        if (text == mPartyMarkersText)
+            return;
+
+        mPartyMarkersText = text;
+
+        const int markerSize = 16;
+        const int mapWidth = mGlobalMapRender->getWidth();
+        const int mapHeight = mGlobalMapRender->getHeight();
+
+        // Squares are moved instead of made anew, so that the one under the mouse keeps its tooltip
+        size_t used = 0;
+        bool created = false;
+        std::istringstream lines(text);
+        std::string line;
+        while (std::getline(lines, line))
+        {
+            int worldX, worldY, down, nameStart = 0;
+            if (std::sscanf(line.c_str(), "%d,%d,%d,%n", &worldX, &worldY, &down, &nameStart) != 3 || nameStart <= 0)
+                continue;
+            const size_t separator = line.find('|', nameStart);
+            if (separator == std::string::npos)
+                continue;
+
+            std::string caption = line.substr(nameStart, separator - nameStart);
+            const std::string interior = line.substr(separator + 1);
+            if (!interior.empty())
+                caption += " (" + interior + ")";
+            if (down != 0)
+                caption += " (down)";
+            caption = MyGUI::TextIterator::toTagsString(caption);
+
+            float x, y;
+            mGlobalMapRender->worldPosToImageSpace(static_cast<float>(worldX), static_cast<float>(worldY), x, y);
+            const MyGUI::IntPoint position(static_cast<int>(x * mapWidth) - markerSize / 2,
+                static_cast<int>(y * mapHeight) - markerSize / 2);
+
+            // Members who are close together share a square, otherwise only the name of the topmost could be seen
+            MyGUI::Widget* shared = nullptr;
+            for (size_t i = 0; i < used; ++i)
+            {
+                const MyGUI::IntPoint offset = mPartyMarkerWidgets[i]->getPosition() - position;
+                if (std::abs(offset.left) <= markerSize / 4 && std::abs(offset.top) <= markerSize / 4)
+                    shared = mPartyMarkerWidgets[i];
+            }
+            if (shared)
+            {
+                shared->setUserString("Caption_Text", shared->getUserString("Caption_Text") + "\n" + caption);
+                continue;
+            }
+
+            if (used == mPartyMarkerWidgets.size())
+            {
+                MarkerWidget* markerWidget = mGlobalMap->createWidget<MarkerWidget>("CustomMarkerButton",
+                    MyGUI::IntCoord(0, 0, markerSize, markerSize), MyGUI::Align::Default);
+                markerWidget->setDepth(Global_PartyLayer);
+                markerWidget->setUserString("ToolTipType", "Layout");
+                markerWidget->setUserString("ToolTipLayout", "TextToolTip");
+                markerWidget->setNormalColour(MyGUI::Colour(0.6f, 0.6f, 0.6f));
+                markerWidget->setHoverColour(MyGUI::Colour(1.0f, 1.0f, 1.0f));
+                markerWidget->setNeedMouseFocus(true);
+                markerWidget->eventMouseDrag += MyGUI::newDelegate(this, &MapWindow::onMouseDrag);
+                markerWidget->eventMouseButtonPressed += MyGUI::newDelegate(this, &MapWindow::onDragStart);
+                mPartyMarkerWidgets.push_back(markerWidget);
+                created = true;
+            }
+            mPartyMarkerWidgets[used]->setPosition(position);
+            mPartyMarkerWidgets[used]->setUserString("Caption_Text", caption);
+            ++used;
+        }
+
+        while (mPartyMarkerWidgets.size() > used)
+        {
+            MyGUI::Gui::getInstance().destroyWidget(mPartyMarkerWidgets.back());
+            mPartyMarkerWidgets.pop_back();
+        }
+
+        // Redraw children in proper order
+        if (created)
+            mGlobalMap->getParent()->_updateChilds();
+    }
+    /*
+        End of tes3mp addition
+    */
 
     void MapWindow::setGlobalMapMarkerTooltip(MyGUI::Widget* markerWidget, int x, int y)
     {
@@ -1032,6 +1160,16 @@ namespace MWGui
         ensureGlobalMapLoaded();
 
         globalMapUpdatePlayer();
+
+        /*
+            Start of tes3mp addition
+
+            Have the party members in place right away
+        */
+        updatePartyMarkers();
+        /*
+            End of tes3mp addition
+        */
     }
 
     void MapWindow::globalMapUpdatePlayer ()
@@ -1102,6 +1240,16 @@ namespace MWGui
         for (auto& widgetPair : mGlobalMapMarkers)
             MyGUI::Gui::getInstance().destroyWidget(widgetPair.second);
         mGlobalMapMarkers.clear();
+
+        /*
+            Start of tes3mp addition
+
+            Clear the party members too
+        */
+        clearPartyMarkers();
+        /*
+            End of tes3mp addition
+        */
     }
 
     void MapWindow::write(ESM::ESMWriter &writer, Loading::Listener& progress)

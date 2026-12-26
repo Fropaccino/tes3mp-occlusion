@@ -323,6 +323,18 @@ namespace MWGui
         void onNoteDoubleClicked(MyGUI::Widget* sender);
         void onChangeScrollWindowCoord(MyGUI::Widget* sender);
         void globalMapUpdatePlayer();
+
+        /*
+            Start of tes3mp addition
+
+            Show where the other members of the player's party are on the global map
+        */
+        void updatePartyMarkers();
+        void clearPartyMarkers();
+        /*
+            End of tes3mp addition
+        */
+
         void setGlobalMapMarkerTooltip(MyGUI::Widget* widget, int x, int y);
 
         MyGUI::ScrollView* mGlobalMap;
@@ -348,6 +360,18 @@ namespace MWGui
         MWRender::GlobalMap* mGlobalMapRender;
 
         std::map<std::pair<int, int>, MyGUI::Widget*> mGlobalMapMarkers;
+
+        /*
+            Start of tes3mp addition
+
+            The party members on the global map, and the record from the server they were made from
+        */
+        std::vector<MyGUI::Widget*> mPartyMarkerWidgets;
+        std::string mPartyMarkersText;
+        float mPartyMarkersTimer;
+        /*
+            End of tes3mp addition
+        */
 
         EditNoteDialog mEditNoteDialog;
         ESM::CustomMarker mEditingMarker;
