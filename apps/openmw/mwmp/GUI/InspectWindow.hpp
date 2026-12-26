@@ -88,6 +88,8 @@ namespace mwmp
         MyGUI::TextBox* mTitle;
         MyGUI::TextBox* mLine;
         MyGUI::TextBox* mFaction;
+        MyGUI::Widget* mDetails;        // everything below the factions
+        int mExtraHeight = 0;           // for more than one line of factions
         MWGui::Widgets::MWDynamicStat* mBars[3];
         MWGui::ItemView* mGearView;
         ServerItemModel* mGearModel;    // belongs to the view

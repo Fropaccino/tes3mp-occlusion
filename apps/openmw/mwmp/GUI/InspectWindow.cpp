@@ -66,6 +66,7 @@ namespace
 {
     const int sWidth = 700;
     const int sHeight = 540;
+    const int sDetailsTop = 80;
     const int sScreenMargin = 20;
     const float sUpdateInterval = 0.5f;
     const float sRadiansPerPixel = 0.012f;
@@ -90,6 +91,7 @@ mwmp::InspectWindow::InspectWindow(osg::Group* sceneRoot)
     getWidget(mTitle, "Title");
     getWidget(mLine, "Line");
     getWidget(mFaction, "Faction");
+    getWidget(mDetails, "Details");
     getWidget(mBars[0], "Health");
     getWidget(mBars[1], "Magicka");
     getWidget(mBars[2], "Fatigue");
@@ -137,7 +139,28 @@ void mwmp::InspectWindow::show(const std::string& label, const std::string& data
     place(mTitle, values["title"]);
     place(mLine, "Level " + values["level"] + " " + getRecordName<ESM::Race>(values["race"]) + " "
         + getRecordName<ESM::Class>(values["class"]));
-    place(mFaction, values["faction"]);
+
+    // A long list of factions gets more lines, and the window grows with it
+    const int lineHeight = mFaction->getFontHeight();
+    const int room = std::max(0, MyGUI::RenderManager::getInstance().getViewSize().height - sScreenMargin - sHeight);
+    const size_t maxLines = std::max(1, (sDetailsTop + room - top) / lineHeight);
+    std::vector<std::string> factions = splitText(wrapText(mFaction, values["faction"], mFaction->getWidth()), '\n');
+    mFaction->clearUserStrings();
+    if (factions.size() > maxLines)
+    {
+        factions.resize(maxLines);
+        factions.back() += "...";
+        mFaction->setUserString("ToolTipType", "Layout");
+        mFaction->setUserString("ToolTipLayout", "TextToolTip");
+        mFaction->setUserString("Caption_Text", values["faction"]);
+    }
+    std::string factionText;
+    for (const std::string& line : factions)
+        factionText += (factionText.empty() ? "" : "\n") + line;
+    mFaction->setSize(mFaction->getWidth(), std::max(mLine->getHeight(), static_cast<int>(factions.size()) * lineHeight));
+    place(mFaction, factionText);
+    mExtraHeight = std::max(0, top - sDetailsTop);
+    mDetails->setPosition(mDetails->getLeft(), sDetailsTop + mExtraHeight);
 
     std::string names[2], amounts[2];
     for (const std::string& row : splitText(data, '\n'))
@@ -284,7 +307,7 @@ void mwmp::InspectWindow::updateGear(const BasePlayer& player, const MWWorld::Pt
 void mwmp::InspectWindow::placeWindow()
 {
     const MyGUI::IntSize& screen = MyGUI::RenderManager::getInstance().getViewSize();
-    const MyGUI::IntSize size(std::min(sWidth, screen.width - sScreenMargin), std::min(sHeight, screen.height - sScreenMargin));
+    const MyGUI::IntSize size(std::min(sWidth, screen.width - sScreenMargin), std::min(sHeight + mExtraHeight, screen.height - sScreenMargin));
     MyGUI::Window* window = mMainWidget->castType<MyGUI::Window>();
     window->setMinSize(size);
     window->setMaxSize(size);
