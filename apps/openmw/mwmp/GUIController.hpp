@@ -24,7 +24,7 @@ namespace MWGui
 
 namespace mwmp
 {
-    class GUIDialogList;
+    class MenuWindow;
     class GUIChat;
     class NameTags;
     class PartyBars;
@@ -105,6 +105,7 @@ namespace mwmp
         std::unique_ptr<PartyMarkers> mPartyMarkers;
         std::unique_ptr<Popups> mPopups;
         std::unique_ptr<EmoteWheel> mEmoteWheel;
+        std::unique_ptr<MenuWindow> mMenuWindow;
         int keySay;
         int keyChatMode;
 
@@ -113,7 +114,6 @@ namespace mwmp
         int mInputBoxId = -1;
         int mInputBoxType = -1;
         TextInputDialog *mInputBox;
-        GUIDialogList *mListBox;
         void onInputBoxDone(MWGui::WindowBase* parWindow);
         //MyGUI::Widget *oldFocusWidget, *currentFocusWidget;
     };

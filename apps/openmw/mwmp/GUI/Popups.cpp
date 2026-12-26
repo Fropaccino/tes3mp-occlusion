@@ -12,6 +12,8 @@
 #include "../../mwbase/environment.hpp"
 #include "../../mwbase/windowmanager.hpp"
 
+#include "WrapText.hpp"
+
 namespace
 {
     const float sSlideTime = 0.3f;
@@ -36,34 +38,6 @@ namespace
         text->setTextAlign(MyGUI::Align::Left | MyGUI::Align::Top);
         text->setTextColour(colour);
         return text;
-    }
-
-    /// Breaks lines that are wider than the popup
-    std::string wrap(MyGUI::TextBox* widget, const std::string& text, int width)
-    {
-        std::string result;
-        std::istringstream lines(text);
-        for (std::string line; std::getline(lines, line);)
-        {
-            std::string current;
-            std::istringstream words(line);
-            for (std::string word; words >> word;)
-            {
-                const std::string longer = current.empty() ? word : current + " " + word;
-                widget->setCaption(longer);
-                if (!current.empty() && widget->getTextSize().width > width)
-                {
-                    result += current + "\n";
-                    current = word;
-                }
-                else
-                    current = longer;
-            }
-            result += current + "\n";
-        }
-        if (!result.empty())
-            result.pop_back();
-        return result;
     }
 }
 
@@ -120,7 +94,7 @@ void mwmp::Popups::show(const Popup& popup)
     int textWidth = 0;
     const auto place = [&] (MyGUI::TextBox* widget, const std::string& text)
     {
-        widget->setCaption(wrap(widget, MyGUI::TextIterator::toTagsString(text), maxTextWidth));
+        widget->setCaption(wrapText(widget, MyGUI::TextIterator::toTagsString(text), maxTextWidth));
         const MyGUI::IntSize size = widget->getTextSize();
         const int height = std::max(sLineHeight, size.height);
         widget->setCoord(left, top, maxTextWidth, height);

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- The menus and lists of the server (MenuWindow.cpp places everything) -->
+<MyGUI type="Layout">
+    <Widget type="Window" skin="MW_Window" layer="Windows" position="0 0 640 480" name="_Main">
+        <Property key="Visible" value="false"/>
+
+        <Widget type="ImageBox" skin="ImageBox" position="10 8 40 40" name="Icon">
+            <Property key="NeedMouse" value="false"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandText" position="60 6 400 18" name="Text">
+            <Property key="TextAlign" value="Left Top"/>
+            <Property key="NeedMouse" value="false"/>
+        </Widget>
+        <Widget type="TextBox" skin="SandBrightText" position="60 24 400 18" name="Note">
+            <Property key="TextAlign" value="Left Top"/>
+            <Property key="NeedMouse" value="false"/>
+        </Widget>
+        <Widget type="ProgressBar" skin="MW_Progress_Blue" position="60 44 400 18" name="Progress">
+            <Property key="NeedMouse" value="false"/>
+            <Widget type="TextBox" skin="ProgressText" position="0 0 400 18" align="Stretch" name="ProgressText">
+                <Property key="NeedMouse" value="false"/>
+            </Widget>
+        </Widget>
+
+        <Widget type="Widget" skin="" position="0 70 400 26" name="SearchRow">
+            <Widget type="TextBox" skin="SandText" position="4 0 56 26" align="Left Top">
+                <Property key="Caption" value="Search:"/>
+                <Property key="TextAlign" value="Left VCenter"/>
+            </Widget>
+            <Widget type="EditBox" skin="MW_TextEdit" position="62 0 338 26" align="Stretch" name="Search"/>
+        </Widget>
+
+        <Widget type="Widget" skin="MW_Box" position="0 100 200 300" name="Sections"/>
+
+        <Widget type="Widget" skin="MW_Box" position="206 100 418 300" name="Rows">
+            <Widget type="Widget" skin="" position="4 4 390 292" align="Stretch" name="RowView">
+                <Widget type="TextBox" skin="SandText" position="8 6 370 20" name="NothingFound">
+                    <Property key="Caption" value="Nothing matches that."/>
+                    <Property key="NeedMouse" value="false"/>
+                </Widget>
+            </Widget>
+            <Widget type="ScrollBar" skin="MW_VScroll" position="400 4 14 292" align="Right VStretch" name="ScrollBar"/>
+        </Widget>
+
+        <Widget type="Widget" skin="" position="0 406 624 24" name="Buttons"/>
+    </Widget>
+</MyGUI>

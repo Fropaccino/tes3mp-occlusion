@@ -29,7 +29,7 @@
 #include "Main.hpp"
 #include "Networking.hpp"
 #include "GUI/PlayerMarkerCollection.hpp"
-#include "GUI/GUIDialogList.hpp"
+#include "GUI/MenuWindow.hpp"
 #include "GUI/GUIChat.hpp"
 #include "GUI/NameTags.hpp"
 #include "GUI/PartyBars.hpp"
@@ -41,7 +41,7 @@
 #include "PlayerList.hpp"
 
 
-mwmp::GUIController::GUIController(): mInputBox(0), mListBox(0)
+mwmp::GUIController::GUIController(): mInputBox(0)
 {
     mChat = nullptr;
     keySay = SDL_SCANCODE_Y;
@@ -61,6 +61,7 @@ void mwmp::GUIController::cleanUp()
     mPartyMarkers.reset();
     mPopups.reset();
     mEmoteWheel.reset();
+    mMenuWindow.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -106,34 +107,10 @@ void mwmp::GUIController::setChatVisible(bool chatVisible)
 
 void mwmp::GUIController::showDialogList(const mwmp::BasePlayer::GUIMessageBox &guiMessageBox)
 {
-    MWBase::WindowManager *windowManager = MWBase::Environment::get().getWindowManager();
-    
-    if (mListBox != NULL)
-    {
-        windowManager->removeDialog(mListBox);
-        windowManager->removeCurrentModal(mListBox);
-        mListBox = NULL;
-    }
-
-    std::vector<std::string> list;
-
-    std::string buf;
-
-    for (const auto &data : guiMessageBox.data)
-    {
-        if (data == '\n')
-        {
-            list.push_back(buf);
-            buf.erase();
-            continue;
-        }
-        buf += data;
-    }
-
-    list.push_back(buf);
-
-    mListBox = new GUIDialogList(guiMessageBox.id, guiMessageBox.label, list);
-    windowManager->pushGuiMode((MWGui::GuiMode)GM_TES3MP_ListBox);
+    if (!mMenuWindow)
+        mMenuWindow.reset(new MenuWindow);
+    mMenuWindow->show(guiMessageBox.id, MenuContents(guiMessageBox.label, guiMessageBox.data));
+    MWBase::Environment::get().getWindowManager()->pushGuiMode((MWGui::GuiMode)GM_TES3MP_ListBox);
 }
 
 void mwmp::GUIController::showMessageBox(const BasePlayer::GUIMessageBox &guiMessageBox)
@@ -164,6 +141,8 @@ void mwmp::GUIController::showCustomMessageBox(const BasePlayer::GUIMessageBox &
 {
     MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
     std::vector<std::string> buttons = splitString(guiMessageBox.buttons);
+    if (mMenuWindow)
+        mMenuWindow->closeIfAnswered();
     mCustomMessageBoxId = guiMessageBox.id;
     windowManager->interactiveMessageBox(guiMessageBox.label, buttons, false, true);
 }
@@ -172,6 +151,8 @@ void mwmp::GUIController::showInputBox(const BasePlayer::GUIMessageBox &guiMessa
 {
     MWBase::WindowManager *windowManager = MWBase::Environment::get().getWindowManager();
 
+    if (mMenuWindow)
+        mMenuWindow->closeIfAnswered();
     windowManager->removeDialog(mInputBox);
     windowManager->pushGuiMode((MWGui::GuiMode)GM_TES3MP_InputBox);
     mInputBox = 0;
@@ -332,8 +313,9 @@ void mwmp::GUIController::WM_UpdateVisible(MWGui::GuiMode mode)
         }
         case GM_TES3MP_ListBox:
         {
-            if (mListBox != 0)
-                mListBox->setVisible(true);
+            // Every setVisible(true) makes it modal once more
+            if (mMenuWindow && !mMenuWindow->isVisible())
+                mMenuWindow->setVisible(true);
             break;
         }
         default:
