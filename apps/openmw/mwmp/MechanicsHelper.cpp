@@ -491,8 +491,18 @@ bool MechanicsHelper::shouldStopFightingPlayer(const MWWorld::Ptr& actor, const 
     if (leader.isEmpty() || leader == target)
         return false;
 
-    return !areOpponents(leader, target) && target.getClass().getCreatureStats(target).getHitAttemptActorId() !=
-        actor.getClass().getCreatureStats(actor).getActorId();
+    return !areOpponents(leader, target);
+}
+
+void MechanicsHelper::recordHitOnFollower(const MWWorld::Ptr& follower, const MWWorld::Ptr& attacker)
+{
+    if (!isAnyPlayer(attacker))
+        return;
+
+    const MWWorld::Ptr leader = getLeadingPlayer(follower);
+
+    if (!leader.isEmpty() && leader != attacker && !isTeamMember(attacker, leader))
+        recordHitAttempt(leader, attacker);
 }
 
 void MechanicsHelper::processAttack(Attack attack, const MWWorld::Ptr& attacker)

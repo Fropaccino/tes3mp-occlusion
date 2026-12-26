@@ -475,6 +475,8 @@ namespace MWClass
                 && !MechanicsHelper::isTeamMember(ptr, attacker))
                 MechanicsHelper::recordHitAttempt(attacker, ptr);
 
+            MechanicsHelper::recordHitOnFollower(ptr, attacker);
+
             /*
                 End of tes3mp change (minor)
             */

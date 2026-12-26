@@ -45,6 +45,8 @@ namespace MechanicsHelper
 
     // Remember who an actor is fighting, replacing a player's previous opponent if it is gone or is another player
     void recordHitAttempt(const MWWorld::Ptr& actor, const MWWorld::Ptr& opponent);
+    // Count hits by a player on another player's follower as hits on that player, so the follower can fight back
+    void recordHitOnFollower(const MWWorld::Ptr& follower, const MWWorld::Ptr& attacker);
     // Make a player forget their opponent if it is gone or, when this client can't tell whether they are still
     // fighting, if there have been no more hits between them for a while
     void expireHitAttempt(const MWWorld::Ptr& player);
