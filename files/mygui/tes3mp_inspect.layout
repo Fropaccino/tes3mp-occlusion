@@ -28,32 +28,36 @@
         <Widget type="TextBox" skin="SandText" position="262 60 416 18" align="Left Top" name="Faction">
             <Property key="TextAlign" value="Left VCenter"/>
         </Widget>
-        <Widget type="MWDynamicStat" skin="MW_DynamicStat_Red" position="262 86 204 18" align="Left Top" name="Health"/>
-        <Widget type="MWDynamicStat" skin="MW_DynamicStat_Blue" position="262 106 204 18" align="Left Top" name="Magicka"/>
-        <Widget type="MWDynamicStat" skin="MW_DynamicStat_Green" position="262 126 204 18" align="Left Top" name="Fatigue"/>
 
-        <!-- What they wear -->
-        <Widget type="ItemView" skin="MW_ItemView" position="258 152 422 92" align="Left Top" name="Gear"/>
+        <!-- Everything below moves down when they are in many factions -->
+        <Widget type="Widget" skin="" position="258 80 422 424" align="Left Top" name="Details">
+            <Widget type="MWDynamicStat" skin="MW_DynamicStat_Red" position="4 6 204 18" align="Left Top" name="Health"/>
+            <Widget type="MWDynamicStat" skin="MW_DynamicStat_Blue" position="4 26 204 18" align="Left Top" name="Magicka"/>
+            <Widget type="MWDynamicStat" skin="MW_DynamicStat_Green" position="4 46 204 18" align="Left Top" name="Fatigue"/>
 
-        <!-- Attributes and best skills -->
-        <Widget type="Widget" skin="MW_Box" position="258 250 208 172" align="Left Top">
-            <Widget type="TextBox" skin="SandText" position="8 4 150 166" align="Left Top" name="LeftNames">
+            <!-- What they wear -->
+            <Widget type="ItemView" skin="MW_ItemView" position="0 72 422 92" align="Left Top" name="Gear"/>
+
+            <!-- Attributes and best skills -->
+            <Widget type="Widget" skin="MW_Box" position="0 170 208 172" align="Left Top">
+                <Widget type="TextBox" skin="SandText" position="8 4 150 166" align="Left Top" name="LeftNames">
+                    <Property key="TextAlign" value="Left Top"/>
+                </Widget>
+                <Widget type="TextBox" skin="SandText" position="150 4 50 166" align="Left Top" name="LeftValues">
+                    <Property key="TextAlign" value="Right Top"/>
+                </Widget>
+            </Widget>
+            <Widget type="Widget" skin="MW_Box" position="214 170 208 172" align="Left Top">
+                <Widget type="TextBox" skin="SandText" position="8 4 150 166" align="Left Top" name="RightNames">
+                    <Property key="TextAlign" value="Left Top"/>
+                </Widget>
+                <Widget type="TextBox" skin="SandText" position="120 4 80 166" align="Left Top" name="RightValues">
+                    <Property key="TextAlign" value="Right Top"/>
+                </Widget>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" position="4 348 416 76" align="Left Top" name="About">
                 <Property key="TextAlign" value="Left Top"/>
             </Widget>
-            <Widget type="TextBox" skin="SandText" position="150 4 50 166" align="Left Top" name="LeftValues">
-                <Property key="TextAlign" value="Right Top"/>
-            </Widget>
-        </Widget>
-        <Widget type="Widget" skin="MW_Box" position="472 250 208 172" align="Left Top">
-            <Widget type="TextBox" skin="SandText" position="8 4 150 166" align="Left Top" name="RightNames">
-                <Property key="TextAlign" value="Left Top"/>
-            </Widget>
-            <Widget type="TextBox" skin="SandText" position="120 4 80 166" align="Left Top" name="RightValues">
-                <Property key="TextAlign" value="Right Top"/>
-            </Widget>
-        </Widget>
-        <Widget type="TextBox" skin="SandText" position="262 428 416 76" align="Left Top" name="About">
-            <Property key="TextAlign" value="Left Top"/>
         </Widget>
 
         <Widget type="HBox" position="4 474 676 28" align="Bottom HStretch">
