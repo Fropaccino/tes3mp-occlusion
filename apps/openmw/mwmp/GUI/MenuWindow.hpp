@@ -74,6 +74,8 @@ namespace mwmp
         void scrollTo(int position);
         bool canPick(size_t shownRow) const;
         void moveSelection(int distance);
+        /// Highlights a row and scrolls to it
+        void select(int shownRow);
 
         void answer(const std::string& text);
         void close();

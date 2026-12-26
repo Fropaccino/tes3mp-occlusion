@@ -18,9 +18,9 @@
         </Widget>
         <Widget type="ProgressBar" skin="MW_Progress_Blue" position="60 44 400 18" name="Progress">
             <Property key="NeedMouse" value="false"/>
-            <Widget type="TextBox" skin="ProgressText" position="0 0 400 18" align="Stretch" name="ProgressText">
-                <Property key="NeedMouse" value="false"/>
-            </Widget>
+        </Widget>
+        <Widget type="TextBox" skin="ProgressText" position="60 44 400 18" name="ProgressText">
+            <Property key="NeedMouse" value="false"/>
         </Widget>
 
         <Widget type="Widget" skin="" position="0 70 400 26" name="SearchRow">

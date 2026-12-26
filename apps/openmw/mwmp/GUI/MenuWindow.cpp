@@ -26,7 +26,7 @@
 namespace
 {
     const int sWidth = 500;
-    const int sWidthWithSections = 740;
+    const int sWidthWithSections = 790;
     const int sMaxHeight = 560;
     const int sScreenMargin = 20;
 
@@ -40,7 +40,7 @@ namespace
     const int sBoxBorder = 4;
     const int sScrollBarWidth = 14;
 
-    const int sSectionsWidth = 226;
+    const int sSectionsWidth = 256;
     const int sSectionHeight = 30;
     const int sSectionIconSize = 24;
 
@@ -242,9 +242,12 @@ int mwmp::MenuWindow::layoutHeader(int width)
     place(mNote, mContents->mNote);
 
     setProgress(mProgress, mContents->mProgress);
+    mProgressText->setVisible(mContents->mProgress >= 0);
     if (mContents->mProgress >= 0)
     {
         mProgress->setCoord(left, top + sRowPadding, textWidth, sHeaderBarHeight);
+        // Not inside the bar, which would cut off the lower half of the letters
+        mProgressText->setCoord(left, top + sRowPadding, textWidth, sHeaderBarHeight);
         mProgressText->setCaption(mContents->mProgressText);
         top += sHeaderBarHeight + 2 * sRowPadding;
     }
@@ -304,29 +307,39 @@ void mwmp::MenuWindow::createSections()
         return;
 
     const int width = mSectionBox->getWidth() - 2 * sBoxBorder;
-    const int height = std::min(sSectionHeight,
-        (mSectionBox->getHeight() - 2 * sBoxBorder) / static_cast<int>(mContents->mSections.size()));
-    const int textTop = (height - sLineHeight) / 2;
-    int top = sBoxBorder;
+    int top = 0;
     for (const MenuContents::Section& section : mContents->mSections)
     {
         RowWidgets widgets = createRow(mSectionBox);
-        widgets.mRoot->setCoord(sBoxBorder, top, width, height);
         widgets.mRoot->eventMouseButtonClick += MyGUI::newDelegate(this, &MenuWindow::onSectionClicked);
-        widgets.mHighlight->setCoord(0, 0, width, height);
         setIcon(widgets.mIcon, section.mIcon);
-        widgets.mIcon->setCoord(sRowSidePadding, (height - sSectionIconSize) / 2, sSectionIconSize, sSectionIconSize);
         widgets.mDescription->setVisible(false);
         widgets.mProgress->setVisible(false);
 
         widgets.mRight->setCaption(section.mRight);
         const int rightWidth = widgets.mRight->getTextSize().width;
-        widgets.mRight->setCoord(width - rightWidth - sRowSidePadding, textTop, rightWidth, sLineHeight);
         const int left = section.mIcon.empty() ? sRowSidePadding : 2 * sRowSidePadding + sSectionIconSize;
-        widgets.mName->setCaption(section.mName);
-        widgets.mName->setCoord(left, textTop, width - left - rightWidth - 2 * sRowSidePadding, sLineHeight);
+        const int nameWidth = width - left - rightWidth - 2 * sRowSidePadding;
+        const std::string name = wrapText(widgets.mName, section.mName, nameWidth);
+        widgets.mName->setCaption(name);
+
+        const int nameHeight = countLines(name) * sLineHeight;
+        const int height = std::max(sSectionHeight, nameHeight + sRowPadding);
+        widgets.mRoot->setCoord(sBoxBorder, sBoxBorder + top, width, height);
+        widgets.mHighlight->setCoord(0, 0, width, height);
+        widgets.mIcon->setCoord(sRowSidePadding, (height - sSectionIconSize) / 2, sSectionIconSize, sSectionIconSize);
+        widgets.mName->setCoord(left, (height - nameHeight) / 2, nameWidth, nameHeight);
+        widgets.mRight->setCoord(width - rightWidth - sRowSidePadding, (height - sLineHeight) / 2, rightWidth, sLineHeight);
         mSectionWidgets.push_back(widgets);
         top += height;
+    }
+
+    // On a small screen they move closer together
+    const int available = mSectionBox->getHeight() - 2 * sBoxBorder;
+    if (top > available)
+    {
+        for (const RowWidgets& widgets : mSectionWidgets)
+            widgets.mRoot->setPosition(sBoxBorder, sBoxBorder + (widgets.mRoot->getTop() - sBoxBorder) * available / top);
     }
 }
 
@@ -394,6 +407,7 @@ void mwmp::MenuWindow::updateShownRows()
 
     const int hidden = std::max(0, getRowsHeight() - mRowView->getHeight());
     mScrollBar->setVisible(hidden > 0);
+    mRowView->setSize(mRowBox->getWidth() - 2 * sBoxBorder - (hidden > 0 ? sScrollBarWidth + 2 : 0), mRowView->getHeight());
     mScrollBar->setScrollRange(hidden + 1);
     mScrollBar->setScrollPage(sRowIconSize + 2 * sRowPadding);
     mScrollBar->setScrollViewPage(mRowView->getHeight());
@@ -405,8 +419,11 @@ void mwmp::MenuWindow::updateShownRows()
     scrollTo(0);
 
     // While searching, Enter picks the first match
-    if (!mSearchWords.empty())
-        moveSelection(1);
+    size_t first = 0;
+    while (first < mShownRows.size() && !canPick(first))
+        ++first;
+    if (!mSearchWords.empty() && first < mShownRows.size())
+        select(static_cast<int>(first));
 }
 
 int mwmp::MenuWindow::getRowsHeight() const
@@ -512,8 +529,13 @@ void mwmp::MenuWindow::moveSelection(int distance)
         return;
     }
 
-    mSelected = target;
-    const ShownRow& row = mShownRows[target];
+    select(target);
+}
+
+void mwmp::MenuWindow::select(int shownRow)
+{
+    mSelected = shownRow;
+    const ShownRow& row = mShownRows[shownRow];
     const int bottom = row.mTop + mRowLayouts[row.mIndex].mHeight;
     if (row.mTop < mScroll)
         scrollTo(row.mTop);
