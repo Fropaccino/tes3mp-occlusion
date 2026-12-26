@@ -2453,7 +2453,18 @@ void CharacterController::update(float duration)
 
                 // It seems only bipedal actors use turning animations.
                 // Also do not use turning animations in the first-person view and when sneaking.
-                if (!sneak && jumpstate == JumpState_None && !isFirstPersonPlayer && mPtr.getClass().isBipedal(mPtr))
+                /*
+                    Start of tes3mp change (minor)
+
+                    Players keep playing an emote while they look around
+                */
+                const bool isEmoting = !mAnimQueue.empty() && isAnimPlaying(mAnimQueue.front().mGroup)
+                    && (isPlayer || mwmp::PlayerList::isDedicatedPlayer(mPtr));
+
+                if (!sneak && !isEmoting && jumpstate == JumpState_None && !isFirstPersonPlayer && mPtr.getClass().isBipedal(mPtr))
+                /*
+                    End of tes3mp change (minor)
+                */
                 {
                     if(effectiveRotation > rotationThreshold)
                         movestate = inwater ? CharState_SwimTurnRight : CharState_TurnRight;

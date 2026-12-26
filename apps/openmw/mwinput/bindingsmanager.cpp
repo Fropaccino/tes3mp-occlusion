@@ -1,5 +1,7 @@
 #include "bindingsmanager.hpp"
 
+#include <boost/filesystem.hpp>
+
 #include <MyGUI_EditBox.h>
 
 #include <extern/oics/ICSChannelListener.h>
@@ -182,7 +184,43 @@ namespace MWInput
         , mDragDrop(false)
     {
         std::string file = userFileExists ? userFile : "";
+
+        /*
+            Start of tes3mp addition
+
+            Keep the keys in a file of our own, because newer versions of OpenMW give other meanings
+            to the numbers of the multiplayer actions. The first time, start with the keys from the shared file
+        */
+        mUserFile = (boost::filesystem::path(userFile).parent_path() / "input_tes3mp.xml").string();
+        const bool hasOwnFile = boost::filesystem::exists(mUserFile);
+        if (hasOwnFile)
+            file = mUserFile;
+        /*
+            End of tes3mp addition
+        */
+
         mInputBinder = std::make_unique<InputControlSystem>(file);
+
+        /*
+            Start of tes3mp addition
+
+            What the shared file says about these actions was meant for something else
+        */
+        if (!hasOwnFile)
+        {
+            for (int i = A_PartyPing; i < mInputBinder->getChannelCount(); ++i)
+            {
+                if (mInputBinder->getChannel(i)->getControlsCount() == 0)
+                    continue;
+                ICS::Control* control = mInputBinder->getChannel(i)->getAttachedControls().front().control;
+                clearAllKeyBindings(mInputBinder.get(), control);
+                clearAllControllerBindings(mInputBinder.get(), control);
+            }
+        }
+        /*
+            End of tes3mp addition
+        */
+
         mListener = std::make_unique<BindingsListener>(mInputBinder.get(), this);
         mInputBinder->setDetectingBindingListener(mListener.get());
 
