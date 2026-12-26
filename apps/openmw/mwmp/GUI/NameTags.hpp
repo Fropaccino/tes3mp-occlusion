@@ -42,6 +42,8 @@ namespace mwmp
     ///
     /// What a player nearby says goes in a bubble above their name. Enemies in a fight, and players fighting us, have
     /// their level and a health bar with their name. The server names our opponent in a duel in the record "mt_duel".
+    ///
+    /// Our own name shows in third person if the server sends the record "mt_own_name" with a value above 0.
     class NameTags
     {
     public:
@@ -102,6 +104,7 @@ namespace mwmp
         };
 
         void updatePlayer(Tag& tag, DedicatedPlayer& player, const osg::Camera& camera, float dt);
+        void updateOwn(const osg::Camera& camera, float dt);
         void updateEnemies(const osg::Camera& camera, float dt);
         void updateMessages(Tag& tag, float dt);
         /// Fade and place a tag whose texts are up to date
@@ -110,6 +113,8 @@ namespace mwmp
 
         void create(Line& line, bool isTitle);
         void setText(Line& line, const std::string& text);
+        /// The title that the server sent for this player, or none
+        void setTitle(Tag& tag, const std::string& playerName, bool shouldShow);
         void setTitleColour(Line& line, int colour);
         void setVisible(Line& line, bool visible);
         void destroy(Line& line);
@@ -118,6 +123,7 @@ namespace mwmp
         void hide(Tag& tag);
 
         std::map<RakNet::RakNetGUID, Tag> mTags;
+        Tag mOwn;
         std::map<int, Tag> mEnemies;     // by actorId
         float mTimeToEnemyCheck = 0.f;
         std::vector<MyGUI::IntRect> mTaken; // by the tags already placed in this frame

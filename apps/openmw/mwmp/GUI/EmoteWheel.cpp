@@ -34,8 +34,9 @@ namespace
     const std::string sEmotesRecord = "mt_emotes";
     // What this build can show: 1 = popups, the wheel and searchable lists, 2 = also menus with icons (MenuContents.hpp),
     // 3 = also build 14: spell effects of party members, our own emotes, trading and inspecting players,
-    // 4 = also inspecting yourself, 5 = also the wheel with two rings and pictures
-    const std::string sFeatures = "5";
+    // 4 = also inspecting yourself, 5 = also the wheel with two rings and pictures,
+    // 6 = also our own name above our head in third person
+    const std::string sFeatures = "6";
     const std::string sIconFolder = "mt/emotes/";
     const std::array<int, 2> sMaxSlots{{12, 24}};
     const float sCheckInterval = 0.5f;

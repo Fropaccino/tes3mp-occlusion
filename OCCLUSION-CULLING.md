@@ -90,6 +90,8 @@ off for good or change the distance, add this to `settings.cfg`:
     enabled = false
     max distance = 4000
 
+The server can let you see your own name and title in third person too (build 19).
+
 ## Talking mouths and smoother players (build 14)
 
 The mouth of a player moves while they talk on voice chat. Other players move

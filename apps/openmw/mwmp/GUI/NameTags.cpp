@@ -35,6 +35,8 @@
 #include "../../mwworld/esmstore.hpp"
 
 #include "../DedicatedPlayer.hpp"
+#include "../LocalPlayer.hpp"
+#include "../Main.hpp"
 #include "../MechanicsHelper.hpp"
 #include "../PlayerList.hpp"
 
@@ -42,6 +44,7 @@ namespace
 {
     const std::string sTitleRecordPrefix = "mt_tag_";
     const std::string sDuelRecord = "mt_duel"; // its name is the player we're dueling, or empty
+    const std::string sOwnNameRecord = "mt_own_name"; // its value is above 0 if we want to see our own name
     const std::string sSpeakingSpell = "tesvoice_speaking"; // shows the voice chat icon above the head
 
     const float sCheckInterval = 0.15f;
@@ -149,6 +152,7 @@ mwmp::NameTags::~NameTags()
         destroy(entry.second);
     for (auto& entry : mEnemies)
         destroy(entry.second);
+    destroy(mOwn);
 }
 
 void mwmp::NameTags::create(Line& line, bool isTitle)
@@ -174,6 +178,15 @@ void mwmp::NameTags::setText(Line& line, const std::string& text)
     line.mText = text;
     for (MyGUI::TextBox* box : line.mBoxes)
         box->setCaption(MyGUI::TextIterator::toTagsString(text));
+}
+
+void mwmp::NameTags::setTitle(Tag& tag, const std::string& playerName, bool shouldShow)
+{
+    const ESM::Miscellaneous* title = shouldShow
+        ? MWBase::Environment::get().getWorld()->getStore().get<ESM::Miscellaneous>().search(
+            sTitleRecordPrefix + Misc::StringUtils::lowerCase(playerName)) : nullptr;
+    setText(tag.mTitle, title ? title->mName : std::string());
+    setTitleColour(tag.mTitle, title ? title->mData.mValue : 0);
 }
 
 void mwmp::NameTags::setTitleColour(Line& line, int colour)
@@ -336,6 +349,12 @@ void mwmp::NameTags::update(const osg::Camera& camera, float dt)
     for (auto& entry : mTags)
         entry.second.mSeen = false;
 
+    // First, so that the names of others make room for ours and it stays in place
+    if (hudEnabled)
+        updateOwn(camera, dt);
+    else
+        hide(mOwn);
+
     PlayerList::forEach([&] (const RakNet::RakNetGUID& guid, DedicatedPlayer& player)
     {
         Tag& tag = mTags[guid];
@@ -395,12 +414,10 @@ void mwmp::NameTags::updatePlayer(Tag& tag, DedicatedPlayer& player, const osg::
         tag.mTimeToCheck = sCheckInterval;
         tag.mInSight = distance < range && world->getLOS(world->getPlayerPtr(), ptr);
 
-        const MWWorld::Store<ESM::Miscellaneous>& records = world->getStore().get<ESM::Miscellaneous>();
-
         bool isFighting = false;
         if (mBarsEnabled)
         {
-            const ESM::Miscellaneous* duel = records.search(sDuelRecord);
+            const ESM::Miscellaneous* duel = world->getStore().get<ESM::Miscellaneous>().search(sDuelRecord);
             isFighting = (duel && Misc::StringUtils::ciEqual(duel->mName, player.npc.mName))
                 || MechanicsHelper::arePlayersFighting(world->getPlayerPtr(), ptr);
         }
@@ -412,10 +429,7 @@ void mwmp::NameTags::updatePlayer(Tag& tag, DedicatedPlayer& player, const osg::
             create(tag);
 
         // The health bar takes the place of the title
-        const ESM::Miscellaneous* title = mNamesEnabled && !isFighting
-            ? records.search(sTitleRecordPrefix + Misc::StringUtils::lowerCase(player.npc.mName)) : nullptr;
-        setText(tag.mTitle, title ? title->mName : std::string());
-        setTitleColour(tag.mTitle, title ? title->mData.mValue : 0);
+        setTitle(tag, player.npc.mName, mNamesEnabled && !isFighting);
 
         if (isFighting)
             setText(tag.mName, withLevel(player.npc.mName, ptr.getClass().getCreatureStats(ptr)));
@@ -424,6 +438,45 @@ void mwmp::NameTags::updatePlayer(Tag& tag, DedicatedPlayer& player, const osg::
     }
 
     draw(tag, ptr, camera, distance, range, dt);
+}
+
+void mwmp::NameTags::updateOwn(const osg::Camera& camera, float dt)
+{
+    if (!mNamesEnabled)
+        return;
+
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    const MWWorld::Ptr ptr = world->getPlayerPtr();
+    const LocalPlayer* localPlayer = Main::get().getLocalPlayer();
+    const bool disguised = !localPlayer->creatureRefId.empty() && localPlayer->displayCreatureName;
+
+    if (world->isFirstPerson() || ptr.isEmpty() || !ptr.getRefData().getBaseNode() || disguised)
+    {
+        mOwn.mAlpha = 0.f;
+        mOwn.mTimeToCheck = 0.f;
+        hide(mOwn);
+        return;
+    }
+
+    mOwn.mTimeToCheck -= dt;
+    if (mOwn.mTimeToCheck <= 0.f)
+    {
+        mOwn.mTimeToCheck = sCheckInterval;
+
+        const ESM::Miscellaneous* record = world->getStore().get<ESM::Miscellaneous>().search(sOwnNameRecord);
+        mOwn.mInSight = record && record->mData.mValue > 0;
+
+        if (mOwn.mInSight)
+        {
+            if (!mOwn.mName.mBoxes.back())
+                create(mOwn);
+            const std::string& name = ptr.get<ESM::NPC>()->mBase->mName;
+            setText(mOwn.mName, name);
+            setTitle(mOwn, name, true);
+        }
+    }
+
+    draw(mOwn, ptr, camera, getDistance(ptr, camera), limitRange(mMaxDistance), dt);
 }
 
 void mwmp::NameTags::updateEnemies(const osg::Camera& camera, float dt)
