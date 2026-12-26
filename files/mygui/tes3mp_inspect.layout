@@ -9,7 +9,7 @@
         <Widget type="Widget" skin="MW_Box" position="4 4 246 460" align="Left VStretch">
             <Widget type="ImageBox" skin="ImageBox" position="8 3 228 454" align="Center VStretch" name="Picture"/>
             <Widget type="TextBox" skin="SandText" position="8 200 230 60" align="Center" name="NoPicture">
-                <Property key="Caption" value="You can't make them out from here."/>
+                <Property key="Caption" value="Too far away to see"/>
                 <Property key="TextAlign" value="Center"/>
                 <Property key="NeedMouse" value="false"/>
             </Widget>

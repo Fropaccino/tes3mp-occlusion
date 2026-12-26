@@ -92,9 +92,10 @@ mwmp::InspectWindow::InspectWindow(osg::Group* sceneRoot)
     getWidget(mBars[0], "Health");
     getWidget(mBars[1], "Magicka");
     getWidget(mBars[2], "Fatigue");
-    mBars[0]->setTitle("#{sHealth}");
-    mBars[1]->setTitle("#{sMagic}");
-    mBars[2]->setTitle("#{sFatigue}");
+    MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+    mBars[0]->setTitle(windowManager->getGameSettingString("sHealth", "Health"));
+    mBars[1]->setTitle(windowManager->getGameSettingString("sMagic", "Magicka"));
+    mBars[2]->setTitle(windowManager->getGameSettingString("sFatigue", "Fatigue"));
     getWidget(mGearView, "Gear");
     mGearModel = new ServerItemModel;
     mGearView->setModel(mGearModel);
