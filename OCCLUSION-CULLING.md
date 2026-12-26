@@ -132,3 +132,13 @@ against a large building.
 
 Intel Masked Occlusion Culling is Apache-2.0 (`extern/maskedoc/license.txt`),
 which is compatible with TES3MP's GPLv3.
+
+## Talking mouths and smoother players
+
+The mouth of a player moves while they talk on voice chat. Other players move
+evenly on a bad connection, shown slightly in the past. To turn them off, add
+this to `settings.cfg`:
+
+    [Other Players]
+    talking mouths = false
+    smooth movement = false

@@ -1,4 +1,9 @@
+#include <cmath>
+#include <cstdlib>
+
 #include <boost/algorithm/clamp.hpp>
+#include <osg/Timer>
+#include <components/settings/settings.hpp>
 #include <components/openmw-mp/TimedLog.hpp>
 #include <apps/openmw/mwmechanics/steering.hpp>
 
@@ -67,6 +72,8 @@ DedicatedPlayer::DedicatedPlayer(RakNet::RakNetGUID guid) : BasePlayer(guid)
 
     isJumping = false;
     wasJumping = false;
+
+    hasSmoothedPosition = false;
 }
 
 DedicatedPlayer::~DedicatedPlayer()
@@ -114,9 +121,73 @@ void DedicatedPlayer::update(float dt)
     ptrCreatureStats->setAiSetting(MWMechanics::CreatureStats::AI_Hello, 0);
 }
 
+void DedicatedPlayer::receivePosition()
+{
+    static const bool isSmoothing = Settings::Manager::getBool("smooth movement", "Other Players");
+
+    uint32_t sentTime;
+    const bool hasSentTime = MovementSmoother::decodeTime(direction.rot[1], sentTime);
+
+    if (hasSentTime)
+        direction.rot[1] = 0;
+
+    bool isValid = true;
+    for (int i = 0; i < 3; ++i)
+        isValid = isValid && std::isfinite(position.pos[i]) && std::isfinite(position.rot[i])
+            && std::isfinite(direction.pos[i]) && std::isfinite(direction.rot[i]);
+
+    if (isSmoothing && hasSentTime && isValid)
+        smoother.receive(sentTime, position, direction, osg::Timer::instance()->time_s());
+    else
+    {
+        smoother.clear();
+        hasSmoothedPosition = false;
+    }
+}
+
+bool DedicatedPlayer::applySmoothedPosition()
+{
+    if (!reference || !hasSmoothedPosition)
+        return false;
+
+    MWBase::World *world = MWBase::Environment::get().getWorld();
+    world->moveObject(ptr, smoothedPosition.pos[0], smoothedPosition.pos[1], smoothedPosition.pos[2], false);
+    world->rotateObject(ptr, smoothedPosition.rot[0], 0, smoothedPosition.rot[2]);
+    return true;
+}
+
+bool DedicatedPlayer::canBeShownInCell(const ESM::Cell& otherCell) const
+{
+    if (Main::get().getCellController()->isSameCell(cell, otherCell))
+        return true;
+
+    return hasSmoothedPosition && cell.isExterior() && otherCell.isExterior()
+        && std::abs(cell.mData.mX - otherCell.mData.mX) <= 1 && std::abs(cell.mData.mY - otherCell.mData.mY) <= 1;
+}
+
 void DedicatedPlayer::move(float dt)
 {
     if (!reference) return;
+
+    if (smoother.isActive())
+    {
+        ESM::Position smoothedDirection;
+        smoother.update(osg::Timer::instance()->time_s(), dt, smoothedPosition, smoothedDirection);
+        hasSmoothedPosition = true;
+
+        MWBase::World *world = MWBase::Environment::get().getWorld();
+        world->moveObject(ptr, smoothedPosition.pos[0], smoothedPosition.pos[1], smoothedPosition.pos[2]);
+        world->rotateObject(ptr, smoothedPosition.rot[0], 0, smoothedPosition.rot[2]);
+
+        // Only for the animations: applySmoothedPosition() has the last word on where the player is
+        MWMechanics::Movement *move = &ptr.getClass().getMovementSettings(ptr);
+        for (int i = 0; i < 3; ++i)
+        {
+            move->mPosition[i] = smoothedDirection.pos[i];
+            move->mRotation[i] = smoothedDirection.rot[i];
+        }
+        return;
+    }
 
     ESM::Position refPos = ptr.getRefData().getPosition();
     MWBase::World *world = MWBase::Environment::get().getWorld();
@@ -413,9 +484,21 @@ void DedicatedPlayer::setCell()
     setStatsDynamic();
     setAnimFlags();
 
-    // Allow this player's reference to move across a cell now that a manual cell
-    // update has been called
-    setPtr(world->moveObject(ptr, cellStore, position.pos[0], position.pos[1], position.pos[2]));
+    // If this player has just walked across the border between two exterior cells, keep showing them on their way there
+    const ESM::Position& shownPosition = ptr.getRefData().getPosition();
+    const bool isWalkingAcross = hasSmoothedPosition && smoother.isActive() && ptr.isInCell()
+        && canBeShownInCell(*ptr.getCell()->getCell())
+        && (position.asVec3() - shownPosition.asVec3()).length2() < 1000.f * 1000.f;
+
+    if (!isWalkingAcross)
+    {
+        smoother.clear();
+        hasSmoothedPosition = false;
+
+        // Allow this player's reference to move across a cell now that a manual cell
+        // update has been called
+        setPtr(world->moveObject(ptr, cellStore, position.pos[0], position.pos[1], position.pos[2]));
+    }
 
     // Remove the marker entirely if this player has moved to an interior that is inactive for us
     if (!cell.isExterior() && !Main::get().getCellController()->isActiveWorldCell(cell))

@@ -127,6 +127,9 @@ namespace mwmp
     private:
         Networking *getNetworking();
 
+        void sendPosition();
+        ESM::Position lastSentPosition;
+
     };
 }
 

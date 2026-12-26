@@ -101,7 +101,7 @@ add_openmw_dir (mwbase
     )
 
 add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer PlayerList LocalActor DedicatedActor ActorList
-    ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController
+    ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController MovementSmoother
     )
 
 add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection MenuContents MenuWindow WrapText TextInputDialog NameTags PartyBars PartyMarkers Popups EmoteWheel

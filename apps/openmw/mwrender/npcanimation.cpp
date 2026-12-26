@@ -39,6 +39,8 @@
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/soundmanager.hpp"
 
+#include "../mwmp/PlayerList.hpp"
+
 #include "camera.hpp"
 #include "rotatecontroller.hpp"
 #include "renderbin.hpp"
@@ -128,6 +130,23 @@ private:
     bool mEnabled;
 
     float mValue;
+
+    /*
+        Start of tes3mp addition
+
+        Move the mouths of players while they talk on voice chat
+    */
+    bool mIsSpeaking;
+    float mSpeakingCheckTimer;
+    float mSyllableTimer;
+    float mMouthTarget;
+    float mMouthOpen;
+    int mSyllablesUntilPause;
+
+    void updateSpeaking(float dt);
+    /*
+        End of tes3mp addition
+    */
 private:
     void resetBlinkTimer();
 public:
@@ -189,6 +208,7 @@ private:
 
 HeadAnimationTime::HeadAnimationTime(const MWWorld::Ptr& reference)
     : mReference(reference), mTalkStart(0), mTalkStop(0), mBlinkStart(0), mBlinkStop(0), mEnabled(true), mValue(0)
+    , mIsSpeaking(false), mSpeakingCheckTimer(0), mSyllableTimer(0), mMouthTarget(0), mMouthOpen(0), mSyllablesUntilPause(6)
 {
     resetBlinkTimer();
 }
@@ -208,12 +228,81 @@ void HeadAnimationTime::resetBlinkTimer()
     mBlinkTimer = -(2.0f + Misc::Rng::rollDice(6));
 }
 
+/*
+    Start of tes3mp addition
+
+    The server gives players an active spell for as long as they talk on voice chat. How loud they are isn't known here,
+    so open and close the mouth at the pace of normal speech, a little differently every time
+*/
+void HeadAnimationTime::updateSpeaking(float dt)
+{
+    static const bool isEnabled = Settings::Manager::getBool("talking mouths", "Other Players");
+    if (!isEnabled)
+        return;
+
+    mSpeakingCheckTimer -= dt;
+    if (mSpeakingCheckTimer <= 0)
+    {
+        mSpeakingCheckTimer = 0.1f;
+        const bool isPlayer = mReference == MWMechanics::getPlayer() || mwmp::PlayerList::isDedicatedPlayer(mReference);
+        const bool wasSpeaking = mIsSpeaking;
+        mIsSpeaking = isPlayer && mReference.getClass().getCreatureStats(mReference).getActiveSpells().isSpellActive("tesvoice_speaking");
+
+        if (mIsSpeaking && !wasSpeaking)
+            mSyllableTimer = 0;
+    }
+
+    if (mIsSpeaking)
+    {
+        mSyllableTimer -= dt;
+        if (mSyllableTimer <= 0)
+        {
+            const bool wasOpen = mMouthTarget > 0.2f;
+            if (wasOpen)
+            {
+                // Nearly closed between two syllables, and now and then a short pause
+                mMouthTarget = 0.1f * Misc::Rng::rollProbability();
+                mSyllableTimer = 0.05f + 0.05f * Misc::Rng::rollProbability();
+                if (--mSyllablesUntilPause <= 0)
+                {
+                    mMouthTarget = 0;
+                    mSyllableTimer = 0.15f + 0.2f * Misc::Rng::rollProbability();
+                    mSyllablesUntilPause = 5 + Misc::Rng::rollDice(9);
+                }
+            }
+            else
+            {
+                mMouthTarget = 0.35f + 0.65f * Misc::Rng::rollProbability();
+                mSyllableTimer = 0.08f + 0.09f * Misc::Rng::rollProbability();
+            }
+        }
+    }
+    else
+        mMouthTarget = 0;
+
+    mMouthOpen += (mMouthTarget - mMouthOpen) * std::min(1.f, dt * 22.f);
+    if (!mIsSpeaking && mMouthOpen < 0.02f)
+        mMouthOpen = 0;
+}
+/*
+    End of tes3mp addition
+*/
+
 void HeadAnimationTime::update(float dt)
 {
     if (!mEnabled)
         return;
 
-    if (!MWBase::Environment::get().getSoundManager()->sayActive(mReference))
+    updateSpeaking(dt);
+
+    const bool sayActive = MWBase::Environment::get().getSoundManager()->sayActive(mReference);
+
+    // Heads without a talking animation just keep blinking
+    if (!sayActive && (mIsSpeaking || mMouthOpen > 0) && mTalkStop > mTalkStart)
+    {
+        mValue = mTalkStart + (mTalkStop - mTalkStart) * mMouthOpen;
+    }
+    else if (!sayActive)
     {
         mBlinkTimer += dt;
 
