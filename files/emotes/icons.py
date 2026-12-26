@@ -11,6 +11,9 @@ ALL={
  'mtpoint':(2.,70,66),'mtsit':(5.,25,0),'mtchair':(5.,65,0),'mtrelax':(5.,75,0),'mtlie':(6.,80,0),'mtkneel':(5.,60,0),
  'mtpray':(5.,75,0),'mtarms':(5.,15,62),'mtsalute':(1.2,20,62),'mtshrug':(1.,0,62),'mtfacepalm':(.8,25,62),'mtpushups':(2.4,80,0),
  'idle2':(9.,20,0),'idle3':(32.6,-20,62),'idle4':(38.,20,62),'idle5':(42.8,20,62),'idle6':(51.6,20,62),'idle7':(67.5,30,62),'idle8':(73.5,20,62),'idle9':(77.8,20,66)}
+# the idles that look different for women, and for Khajiit and Argonians
+FEMALE={'idle4':(3.3,20,66),'idle5':(7.2,0,66)}
+BEAST={'idle2':(5.2,-35,62),'idle6':(26.3,10,66),'idle9':(45.4,20,66)}
 LIGHT,DARK=np.array([250,226,172.]),np.array([176,134,74.])
 def figure(W,yaw,crop):
     a=np.radians(180+yaw); c,s=np.cos(a),np.sin(a); t=np.radians(6)
@@ -61,11 +64,13 @@ def convex(p):
             h.append(q)
         out+=h[:-1]
     return out
+def idle(sk,t,yaw,crop): return figure(sk.world(sk.at(t)),yaw,crop)
 def draw(rig,name,t,yaw,crop):
-    if name in C: c=C[name]; W=rig.full(rig.solve(c.pose(c.bake(rig),t)))
-    else: W=rig.sk.world(rig.sk.at(t))
-    return figure(W,yaw,crop)
+    if name not in C: return idle(rig.sk,t,yaw,crop)
+    c=C[name]; return figure(rig.full(rig.solve(c.pose(c.bake(rig),t))),yaw,crop)
 if __name__=='__main__':
     import os
     rig=Rig(False); os.makedirs(sys.argv[1],exist_ok=True)
     for n,q in ALL.items(): draw(rig,n,*q).save(sys.argv[1]+'/'+n+'.png')
+    for q,sk in((FEMALE,Skel('xbase_anim_female.nif','xbase_anim_female.kf')),(BEAST,Rig(True).sk)):
+        for n,v in q.items(): idle(sk,*v).save(sys.argv[1]+'/'+n+('_female' if q is FEMALE else '_beast')+'.png')

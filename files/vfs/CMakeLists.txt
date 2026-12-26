@@ -37,13 +37,18 @@ copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} r
 # The pictures on the emote wheel, made by files/emotes/icons.py
 set(EMOTE_ICON_FILES
     mt/emotes/idle2.png
+    mt/emotes/idle2_beast.png
     mt/emotes/idle3.png
     mt/emotes/idle4.png
+    mt/emotes/idle4_female.png
     mt/emotes/idle5.png
+    mt/emotes/idle5_female.png
     mt/emotes/idle6.png
+    mt/emotes/idle6_beast.png
     mt/emotes/idle7.png
     mt/emotes/idle8.png
     mt/emotes/idle9.png
+    mt/emotes/idle9_beast.png
     mt/emotes/mtarms.png
     mt/emotes/mtbow.png
     mt/emotes/mtchair.png
