@@ -1,0 +1,661 @@
+#include "PartyMarkers.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <functional>
+#include <sstream>
+
+#include <MyGUI_Gui.h>
+#include <MyGUI_ImageBox.h>
+#include <MyGUI_LayerManager.h>
+#include <MyGUI_RenderManager.h>
+#include <MyGUI_TextBox.h>
+#include <MyGUI_TextIterator.h>
+
+#include <osg/Camera>
+#include <osg/Image>
+#include <osg/Texture2D>
+
+#include <components/esm/loadcell.hpp>
+#include <components/esm/loadmgef.hpp>
+#include <components/esm/loadmisc.hpp>
+#include <components/misc/stringops.hpp>
+#include <components/myguiplatform/myguitexture.hpp>
+#include <components/sceneutil/positionattitudetransform.hpp>
+#include <components/settings/settings.hpp>
+
+#include "../../mwbase/environment.hpp"
+#include "../../mwbase/mechanicsmanager.hpp"
+#include "../../mwbase/windowmanager.hpp"
+#include "../../mwbase/world.hpp"
+
+#include "../../mwmechanics/creaturestats.hpp"
+
+#include "../../mwworld/cellstore.hpp"
+#include "../../mwworld/class.hpp"
+#include "../../mwworld/esmstore.hpp"
+
+#include "../CellController.hpp"
+#include "../DedicatedPlayer.hpp"
+#include "../LocalPlayer.hpp"
+#include "../Main.hpp"
+#include "../Networking.hpp"
+#include "../PlayerList.hpp"
+
+namespace
+{
+    const std::string sMembersRecord = "mt_partypos";
+    const std::string sPingsRecord = "mt_ping";
+
+    const float sUnitsPerMetre = 70.f;
+    const float sCheckInterval = 0.1f;
+    const float sSightInterval = 0.2f;
+    const float sJump = 1000.f;                 // a member who moved further than this at once teleported
+    const float sNearby = 700.f;                // members beside or behind the player get no marker at the screen's edge
+    const float sGapAboveHead = 22.f;
+
+    const float sPingRange = 20000.f;
+    const float sPingCooldown = 0.5f;
+    const float sAimHelp = 0.03f;               // of the screen's height: an actor this close to the middle is meant
+    const float sSpotTime = 12.f;
+    const float sActorTime = 20.f;
+    const float sFadeTime = 1.f;
+    const float sGrowTime = 0.25f;
+
+    const int sFontHeight = 15;
+    const int sMemberIconSize = 14;
+    const int sPingIconSize = 26;
+    const int sEdgeX = 90;                      // markers of things out of view stay this far from the screen's edges
+    const int sEdgeTop = 50;
+    const int sEdgeBottom = 110;
+
+    const MyGUI::Colour sMemberColour(0.49f, 0.84f, 0.49f);
+    const MyGUI::Colour sDownColour(0.92f, 0.34f, 0.25f);
+    const MyGUI::Colour sSpotColour(0.98f, 0.80f, 0.36f);
+    const MyGUI::Colour sEnemyColour(1.f, 0.36f, 0.26f);
+    const MyGUI::Colour sThingColour(0.55f, 0.80f, 1.f);
+
+    std::string distanceText(float distance)
+    {
+        return std::to_string(std::max(1, static_cast<int>(std::lround(distance / sUnitsPerMetre)))) + " m";
+    }
+
+    /// The worldspace or interior the player is in
+    std::string currentSpace()
+    {
+        const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+        return player.isInCell() ? player.getCell()->getCell()->mCellId.mWorldspace : std::string();
+    }
+
+    bool isHidden(const MWWorld::Ptr& actor)
+    {
+        const MWMechanics::MagicEffects& effects = actor.getClass().getCreatureStats(actor).getMagicEffects();
+        return effects.get(ESM::MagicEffect::Invisibility).getMagnitude() > 0.f
+            || effects.get(ESM::MagicEffect::Chameleon).getMagnitude() >= 75.f;
+    }
+
+    osg::Vec3f getTop(const MWWorld::Ptr& actor)
+    {
+        osg::Vec3f position = actor.getRefData().getBaseNode()
+            ? osg::Vec3f(actor.getRefData().getBaseNode()->getPosition()) : actor.getRefData().getPosition().asVec3();
+        position.z() += 2.f * MWBase::Environment::get().getWorld()->getHalfExtents(actor).z();
+        return position;
+    }
+
+    std::string readRecord(const std::string& id)
+    {
+        const ESM::Miscellaneous* record = MWBase::Environment::get().getWorld()->getStore()
+            .get<ESM::Miscellaneous>().search(id);
+        return record ? record->mName : std::string();
+    }
+
+    mwmp::DedicatedPlayer* findPlayer(const std::string& name)
+    {
+        mwmp::DedicatedPlayer* found = nullptr;
+        mwmp::PlayerList::forEach([&] (const RakNet::RakNetGUID&, mwmp::DedicatedPlayer& player)
+        {
+            if (Misc::StringUtils::ciEqual(player.npc.mName, name))
+                found = &player;
+        });
+        return found;
+    }
+
+    /// The other player's actor if this game shows it, otherwise an empty Ptr
+    MWWorld::Ptr findActor(const std::string& name)
+    {
+        mwmp::DedicatedPlayer* player = findPlayer(name);
+        if (!player || !mwmp::Main::get().getCellController()->isActiveWorldCell(player->cell))
+            return MWWorld::Ptr();
+        const MWWorld::Ptr ptr = player->getPtr();
+        if (ptr.isEmpty() || !ptr.getRefData().isEnabled() || !ptr.getRefData().getBaseNode())
+            return MWWorld::Ptr();
+        return ptr;
+    }
+
+    /// White with a dark rim, so the widget's color shows and it stays readable in front of anything
+    osg::ref_ptr<osg::Texture2D> createIcon(const std::function<float(float, float)>& distanceToShape)
+    {
+        const int size = 64;
+        osg::ref_ptr<osg::Image> image = new osg::Image;
+        image->allocateImage(size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+        for (int y = 0; y < size; ++y)
+        {
+            for (int x = 0; x < size; ++x)
+            {
+                // From -1 to 1, y pointing down the screen
+                const float distance = distanceToShape((x + 0.5f) / size * 2.f - 1.f, (y + 0.5f) / size * 2.f - 1.f);
+                const auto cover = [&] (float grow) { return std::min(1.f, std::max(0.f, (grow - distance) * size / 2.f + 0.5f)); };
+                const float inner = cover(0.f);
+                const float outer = cover(0.12f);
+                unsigned char* pixel = image->data(x, y);
+                pixel[0] = pixel[1] = pixel[2] = static_cast<unsigned char>(std::lround(255.f * inner));
+                pixel[3] = static_cast<unsigned char>(std::lround(255.f * std::max(inner, outer * 0.75f)));
+            }
+        }
+        osg::ref_ptr<osg::Texture2D> texture = new osg::Texture2D(image);
+        texture->setResizeNonPowerOfTwoHint(false);
+        texture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+        texture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
+        texture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
+        texture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
+        return texture;
+    }
+}
+
+mwmp::PartyMarkers::PartyMarkers()
+    : mEnabled(Settings::Manager::getBool("enabled", "Party Markers"))
+    , mNameTagDistance(Settings::Manager::getBool("enabled", "Name Tags")
+        ? Settings::Manager::getFloat("max distance", "Name Tags") : 0.f)
+{
+}
+
+mwmp::PartyMarkers::~PartyMarkers()
+{
+    for (auto& entry : mMembers)
+        destroy(entry.second.mWidgets);
+    for (Ping& ping : mPings)
+        destroy(ping.mWidgets);
+}
+
+void mwmp::PartyMarkers::createIcons()
+{
+    if (mIcons[0])
+        return;
+    // A diamond for people, a ring with a dot for places and things, an arrow pointing down at enemies
+    mIcons[Icon_Member].reset(new osgMyGUI::OSGTexture(createIcon([] (float x, float y)
+        { return (std::abs(x) + std::abs(y) - 0.8f) * 0.7071f; }).get()));
+    mIcons[Icon_Spot].reset(new osgMyGUI::OSGTexture(createIcon([] (float x, float y)
+    {
+        const float radius = std::sqrt(x * x + y * y);
+        return std::min(std::abs(radius - 0.66f) - 0.13f, radius - 0.22f);
+    }).get()));
+    mIcons[Icon_Enemy].reset(new osgMyGUI::OSGTexture(createIcon([] (float x, float y)
+        { return std::max(-0.65f - y, 0.8f * std::abs(x) + 0.6f * y - 0.42f); }).get()));
+}
+
+void mwmp::PartyMarkers::createWidgets(Widgets& widgets)
+{
+    createIcons();
+
+    // Below everything else, including the loading screen
+    const std::string layer = MyGUI::LayerManager::getInstance().isExist("NameTags") ? "NameTags" : "Scene";
+    widgets.mIcon = MyGUI::Gui::getInstance().createWidget<MyGUI::ImageBox>("ImageBox",
+        MyGUI::IntCoord(0, 0, 16, 16), MyGUI::Align::Default, layer);
+    widgets.mIcon->setNeedMouseFocus(false);
+    widgets.mIcon->setVisible(false);
+    for (MyGUI::TextBox*& box : widgets.mText)
+    {
+        box = MyGUI::Gui::getInstance().createWidget<MyGUI::TextBox>("SandText",
+            MyGUI::IntCoord(0, 0, 16, 16), MyGUI::Align::Default, layer);
+        box->setNeedMouseFocus(false);
+        box->setTextAlign(MyGUI::Align::Center);
+        box->setTextColour(MyGUI::Colour::Black);
+        box->setFontHeight(sFontHeight);
+        box->setVisible(false);
+    }
+}
+
+void mwmp::PartyMarkers::hide(Widgets& widgets)
+{
+    if (!widgets.mIcon || !widgets.mIcon->getVisible())
+        return;
+    widgets.mIcon->setVisible(false);
+    for (MyGUI::TextBox* box : widgets.mText)
+        box->setVisible(false);
+}
+
+void mwmp::PartyMarkers::destroy(Widgets& widgets)
+{
+    if (!widgets.mIcon)
+        return;
+    widgets.mIcon->setRenderItemTexture(nullptr);
+    MyGUI::Gui::getInstance().destroyWidget(widgets.mIcon);
+    for (MyGUI::TextBox* box : widgets.mText)
+        MyGUI::Gui::getInstance().destroyWidget(box);
+    widgets = Widgets();
+}
+
+void mwmp::PartyMarkers::place(Widgets& widgets, const osg::Vec3f& position, const osg::Camera& camera, Icon icon,
+    int iconSize, const MyGUI::Colour& colour, const std::string& caption, float alpha, bool atEdge)
+{
+    const osg::Vec4d clip = osg::Vec4d(osg::Vec3d(position), 1.0) * camera.getViewMatrix() * camera.getProjectionMatrix();
+    const MyGUI::IntSize& screen = MyGUI::RenderManager::getInstance().getViewSize();
+
+    // From the middle of the screen, y pointing down
+    const double w = std::max(1.0, std::abs(clip.w()));
+    double x = clip.x() / w * 0.5 * screen.width;
+    double y = -clip.y() / w * 0.5 * screen.height;
+
+    const double left = -0.5 * screen.width + sEdgeX;
+    const double right = -left;
+    const double top = -0.5 * screen.height + sEdgeTop;
+    const double bottom = 0.5 * screen.height - sEdgeBottom;
+    const bool inView = clip.w() > 1.0 && std::abs(x) <= 0.5 * screen.width && std::abs(y) <= 0.5 * screen.height;
+    if (!inView)
+    {
+        if (!atEdge)
+        {
+            hide(widgets);
+            return;
+        }
+        // Behind the player: turning around is always quickest to the left or right
+        if (clip.w() <= 1.0)
+        {
+            y = bottom;
+            if (std::abs(x) < 1.0)
+                x = 1.0;
+            x = x < 0.0 ? left : right;
+        }
+        else
+        {
+            // On the line from the middle of the screen to where it is
+            double scale = 1.0;
+            if (x < left) scale = std::min(scale, left / x);
+            if (x > right) scale = std::min(scale, right / x);
+            if (y < top) scale = std::min(scale, top / y);
+            if (y > bottom) scale = std::min(scale, bottom / y);
+            x *= scale;
+            y *= scale;
+        }
+    }
+
+    if (!widgets.mIcon)
+        createWidgets(widgets);
+
+    const int centreX = static_cast<int>(std::lround(x + 0.5 * screen.width));
+    const int bottomY = static_cast<int>(std::lround(y + 0.5 * screen.height));
+
+    widgets.mIcon->setCoord(centreX - iconSize / 2, bottomY - iconSize, iconSize, iconSize);
+    if (!widgets.mIcon->getVisible())
+    {
+        widgets.mIcon->setRenderItemTexture(mIcons[icon].get());
+        widgets.mIcon->getSubWidgetMain()->_setUVSet(MyGUI::FloatRect(0.f, 0.f, 1.f, 1.f));
+        widgets.mIcon->setVisible(true);
+        for (MyGUI::TextBox* box : widgets.mText)
+            box->setVisible(true);
+    }
+    widgets.mIcon->setColour(colour);
+    widgets.mIcon->setAlpha(alpha);
+
+    if (widgets.mCaption != caption)
+    {
+        widgets.mCaption = caption;
+        for (MyGUI::TextBox* box : widgets.mText)
+            box->setCaption(MyGUI::TextIterator::toTagsString(caption));
+    }
+    static const int offsets[][2] = { {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {0, 0} };
+    const MyGUI::IntSize size(widgets.mText.back()->getTextSize().width + 4, sFontHeight + 2);
+    // Long names stay on the screen
+    const int textX = std::max(4, std::min(screen.width - size.width - 4, centreX - size.width / 2));
+    for (size_t i = 0; i < widgets.mText.size(); ++i)
+    {
+        widgets.mText[i]->setCoord(textX + offsets[i][0], bottomY - iconSize - size.height + offsets[i][1], size.width, size.height);
+        widgets.mText[i]->setAlpha(alpha);
+    }
+    widgets.mText.back()->setTextColour(colour);
+}
+
+void mwmp::PartyMarkers::readMembers()
+{
+    const std::string text = readRecord(sMembersRecord);
+    if (text == mMembersText)
+        return;
+    mMembersText = text;
+
+    std::map<std::string, Member> members;
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line))
+    {
+        int x, y, z, inside, down, nameStart = 0;
+        if (std::sscanf(line.c_str(), "%d,%d,%d,%d,%d,%n", &x, &y, &z, &inside, &down, &nameStart) != 5
+            || nameStart <= 0 || static_cast<size_t>(nameStart) >= line.size())
+            continue;
+
+        const std::string name = line.substr(nameStart);
+        const auto known = mMembers.find(name);
+        Member& member = members[name];
+        const bool isNew = known == mMembers.end();
+        if (!isNew)
+        {
+            member = known->second;
+            mMembers.erase(known);
+        }
+        member.mName = name;
+        member.mTarget = osg::Vec3f(x, y, z);
+        member.mInside = inside != 0;
+        member.mDown = down != 0;
+        if (isNew || (member.mTarget - member.mShown).length() > sJump)
+            member.mShown = member.mTarget;
+    }
+    for (auto& entry : mMembers)
+        destroy(entry.second.mWidgets);
+    mMembers.swap(members);
+}
+
+void mwmp::PartyMarkers::readPings()
+{
+    const std::string text = readRecord(sPingsRecord);
+    if (text == mPingsText)
+        return;
+    mPingsText = text;
+
+    int highest = mLastPing;
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line))
+    {
+        Ping ping;
+        int x, y, z, textStart = 0;
+        if (std::sscanf(line.c_str(), "%d,%d,%d,%d,%d,%d,%d,%n", &ping.mNumber, &x, &y, &z, &ping.mKind,
+                &ping.mRefNum, &ping.mMpNum, &textStart) != 7 || textStart <= 0)
+            continue;
+        const size_t separator = line.find('|', textStart);
+        if (ping.mNumber <= mLastPing || separator == std::string::npos || ping.mKind < 0 || ping.mKind >= Kind_Count)
+            continue;
+        ping.mPosition = osg::Vec3f(x, y, z);
+        ping.mFrom = line.substr(textStart, separator - textStart);
+        ping.mLabel = line.substr(separator + 1);
+        ping.mSpace = currentSpace();
+        highest = std::max(highest, ping.mNumber);
+
+        // Everyone has one ping at a time
+        for (auto it = mPings.begin(); it != mPings.end();)
+        {
+            if (it->mFrom == ping.mFrom)
+            {
+                destroy(it->mWidgets);
+                it = mPings.erase(it);
+            }
+            else
+                ++it;
+        }
+        mPings.push_back(ping);
+
+        MWBase::Environment::get().getWindowManager()->playSound("Menu Click", 1.f, 1.2f);
+        mTimeToSecondSound = 0.12f;
+    }
+    mLastPing = highest;
+}
+
+void mwmp::PartyMarkers::sendPing(const osg::Camera& camera)
+{
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    const MWWorld::Ptr player = world->getPlayerPtr();
+
+    MWWorld::Ptr object;
+    osg::Vec3f point;
+    const bool hit = world->castCameraRay(sPingRange, object, point);
+    const osg::Vec3d eye = osg::Matrixd::inverse(camera.getViewMatrix()).getTrans();
+    const float hitDistance = hit ? static_cast<float>((osg::Vec3d(point) - eye).length()) : sPingRange;
+
+    if (!object.isEmpty() && object.getClass().isActor() && isHidden(object))
+        object = MWWorld::Ptr();
+
+    // Actors are hard to hit from afar, so take the one closest to the middle of the screen if it's in plain view
+    if (object.isEmpty() || !object.getClass().isActor())
+    {
+        const osg::Matrixd viewProjection = camera.getViewMatrix() * camera.getProjectionMatrix();
+        const MyGUI::IntSize& screen = MyGUI::RenderManager::getInstance().getViewSize();
+        const double aspect = static_cast<double>(screen.width) / std::max(1, screen.height);
+        std::vector<MWWorld::Ptr> actors;
+        MWBase::Environment::get().getMechanicsManager()->getActorsInRange(
+            player.getRefData().getPosition().asVec3(), sPingRange, actors);
+
+        double best = 2.0 * sAimHelp;
+        for (const MWWorld::Ptr& actor : actors)
+        {
+            if (actor == player || !actor.getRefData().isEnabled() || !actor.getRefData().getBaseNode()
+                || actor.getClass().getCreatureStats(actor).isDead() || isHidden(actor))
+                continue;
+            const osg::Vec3f top = getTop(actor);
+            osg::Vec3f middle = top;
+            middle.z() = (top.z() + static_cast<float>(actor.getRefData().getBaseNode()->getPosition().z())) * 0.5f;
+            if ((osg::Vec3d(middle) - eye).length() > hitDistance + 200.0)
+                continue;
+            const osg::Vec4d clip = osg::Vec4d(osg::Vec3d(middle), 1.0) * viewProjection;
+            if (clip.w() <= 1.0)
+                continue;
+            const double offX = clip.x() / clip.w() * aspect;
+            const double offY = clip.y() / clip.w();
+            const double off = std::sqrt(offX * offX + offY * offY);
+            if (off < best && world->getLOS(player, actor))
+            {
+                best = off;
+                object = actor;
+            }
+        }
+    }
+
+    if (!hit && object.isEmpty())
+        return; // the sky
+
+    int kind = Kind_Spot;
+    int refNum = 0;
+    int mpNum = 0;
+    std::string label;
+    if (!object.isEmpty())
+    {
+        label = object.getClass().getName(object);
+        if (object.getClass().isActor())
+        {
+            const DedicatedPlayer* other = PlayerList::getPlayer(object);
+            const MWMechanics::CreatureStats& stats = object.getClass().getCreatureStats(object);
+            point = getTop(object);
+            if (stats.isDead())
+                kind = Kind_Object;
+            else if (other)
+            {
+                // A player disguised as a creature under its name isn't given away
+                kind = !other->creatureRefId.empty() && other->displayCreatureName ? Kind_Spot : Kind_Player;
+            }
+            else
+            {
+                kind = stats.getAiSequence().isInCombat()
+                    || MWBase::Environment::get().getMechanicsManager()->isAggressive(object, player) ? Kind_Enemy : Kind_Actor;
+                refNum = object.getCellRef().getRefNum().mIndex;
+                mpNum = object.getCellRef().getMpNum();
+            }
+        }
+        else if (!label.empty())
+            kind = Kind_Object;
+    }
+
+    std::ostringstream data;
+    data << std::lround(point.x()) << ',' << std::lround(point.y()) << ',' << std::lround(point.z()) << ','
+        << kind << ',' << refNum << ',' << mpNum << ',' << label;
+
+    // The server gets it like the answer to a dialog. A real dialog may still be waiting for its answer, so put it back.
+    LocalPlayer* localPlayer = Main::get().getLocalPlayer();
+    const BasePlayer::GUIMessageBox before = localPlayer->guiMessageBox;
+    localPlayer->guiMessageBox = BasePlayer::GUIMessageBox();
+    localPlayer->guiMessageBox.id = sPingGuiId;
+    localPlayer->guiMessageBox.type = BasePlayer::GUIMessageBox::MessageBox;
+    localPlayer->guiMessageBox.data = data.str();
+    PlayerPacket* playerPacket = Main::get().getNetworking()->getPlayerPacket(ID_GUI_MESSAGEBOX);
+    playerPacket->setPlayer(localPlayer);
+    playerPacket->Send();
+    localPlayer->guiMessageBox = before;
+}
+
+void mwmp::PartyMarkers::updateMember(Member& member, const osg::Camera& camera, float dt)
+{
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    const MWWorld::Ptr player = world->getPlayerPtr();
+    const MWWorld::Ptr actor = member.mInside ? MWWorld::Ptr() : findActor(member.mName);
+
+    osg::Vec3f position;
+    if (!actor.isEmpty())
+    {
+        // This game knows better than the server where they are
+        position = getTop(actor);
+        member.mShown = actor.getRefData().getPosition().asVec3();
+    }
+    else
+    {
+        member.mShown += (member.mTarget - member.mShown) * std::min(1.f, 3.f * dt);
+        position = member.mShown;
+        position.z() += 130.f;
+    }
+    position.z() += sGapAboveHead;
+
+    const float distance = (member.mShown - player.getRefData().getPosition().asVec3()).length();
+
+    member.mTimeToCheck -= dt;
+    if (member.mTimeToCheck <= 0.f)
+    {
+        member.mTimeToCheck = sSightInterval;
+        // Their name fades out over the last fifth of its range, see NameTags
+        const float range = 0.85f * std::min(mNameTagDistance, 0.7f * Settings::Manager::getFloat("viewing distance", "Camera"));
+        member.mTagVisible = !actor.isEmpty() && distance < range && !isHidden(actor) && world->getLOS(player, actor);
+    }
+
+    if (member.mTagVisible && !member.mDown)
+    {
+        // Only for when they are out of view
+        const osg::Vec4d clip = osg::Vec4d(osg::Vec3d(position), 1.0) * camera.getViewMatrix() * camera.getProjectionMatrix();
+        if (clip.w() > 1.0 && std::abs(clip.x()) <= clip.w() && std::abs(clip.y()) <= clip.w())
+        {
+            hide(member.mWidgets);
+            return;
+        }
+    }
+
+    std::string caption = member.mName + "  " + distanceText(distance);
+    if (member.mDown)
+        caption += "  (down)";
+    else if (member.mInside)
+        caption += "  (inside)";
+    place(member.mWidgets, position, camera, Icon_Member, sMemberIconSize, member.mDown ? sDownColour : sMemberColour,
+        caption, 0.9f, distance > sNearby || member.mDown);
+}
+
+bool mwmp::PartyMarkers::updatePing(Ping& ping, const osg::Camera& camera, float dt)
+{
+    const bool isActor = ping.mKind == Kind_Enemy || ping.mKind == Kind_Actor || ping.mKind == Kind_Player;
+    const float duration = isActor ? sActorTime : sSpotTime;
+    ping.mAge += dt;
+    if (ping.mAge >= duration || ping.mSpace != currentSpace())
+        return false;
+
+    // Follow who was pinged as long as this game shows them
+    if (ping.mKind == Kind_Player)
+    {
+        const MWWorld::Ptr actor = findActor(ping.mLabel);
+        if (!actor.isEmpty())
+            ping.mPosition = getTop(actor);
+    }
+    else if (isActor)
+    {
+        std::vector<MWWorld::Ptr> actors;
+        MWBase::Environment::get().getMechanicsManager()->getActorsInRange(ping.mPosition, 3000.f, actors);
+        for (const MWWorld::Ptr& actor : actors)
+        {
+            if (static_cast<int>(actor.getCellRef().getRefNum().mIndex) != ping.mRefNum
+                || static_cast<int>(actor.getCellRef().getMpNum()) != ping.mMpNum
+                || PlayerList::isDedicatedPlayer(actor) || actor == MWBase::Environment::get().getWorld()->getPlayerPtr())
+                continue;
+            if (actor.getClass().getCreatureStats(actor).isDead())
+                return false;
+            ping.mPosition = getTop(actor);
+            break;
+        }
+    }
+
+    osg::Vec3f position = ping.mPosition;
+    if (isActor)
+        position.z() += sGapAboveHead + (ping.mKind == Kind_Player ? 30.f : 0.f);
+
+    const float distance = (ping.mPosition
+        - MWBase::Environment::get().getWorld()->getPlayerPtr().getRefData().getPosition().asVec3()).length();
+
+    std::string caption = ping.mFrom + ": ";
+    if (!ping.mLabel.empty())
+        caption += ping.mLabel + "  ";
+    caption += distanceText(distance);
+
+    const Icon icon = ping.mKind == Kind_Enemy ? Icon_Enemy : Icon_Spot;
+    const MyGUI::Colour& colour = ping.mKind == Kind_Enemy ? sEnemyColour : ping.mKind == Kind_Spot ? sSpotColour : sThingColour;
+
+    // Starts big to catch the eye
+    const float grow = std::max(0.f, 1.f - ping.mAge / sGrowTime);
+    const int size = sPingIconSize + static_cast<int>(std::lround(sPingIconSize * 1.5f * grow));
+    const float alpha = std::min(1.f, (duration - ping.mAge) / sFadeTime);
+    place(ping.mWidgets, position, camera, icon, size, colour, caption, alpha, true);
+    return true;
+}
+
+void mwmp::PartyMarkers::update(const osg::Camera& camera, float dt)
+{
+    const bool pingRequested = mPingRequested;
+    mPingRequested = false;
+    if (!mEnabled)
+        return;
+
+    mTimeToNextPing -= dt;
+    if (pingRequested && mTimeToNextPing <= 0.f)
+    {
+        mTimeToNextPing = sPingCooldown;
+        sendPing(camera);
+    }
+
+    if (mTimeToSecondSound > 0.f)
+    {
+        mTimeToSecondSound -= dt;
+        if (mTimeToSecondSound <= 0.f)
+            MWBase::Environment::get().getWindowManager()->playSound("Menu Click", 1.f, 1.6f);
+    }
+
+    mTimeToCheck -= dt;
+    if (mTimeToCheck <= 0.f)
+    {
+        mTimeToCheck = sCheckInterval;
+        readMembers();
+        readPings();
+    }
+
+    if (mMembers.empty() && mPings.empty())
+        return;
+
+    const bool hudEnabled = MWBase::Environment::get().getWindowManager()->isHudEnabled();
+    for (auto& entry : mMembers)
+    {
+        if (hudEnabled)
+            updateMember(entry.second, camera, dt);
+        else
+            hide(entry.second.mWidgets);
+    }
+    for (auto it = mPings.begin(); it != mPings.end();)
+    {
+        if (!updatePing(*it, camera, dt))
+        {
+            destroy(it->mWidgets);
+            it = mPings.erase(it);
+            continue;
+        }
+        if (!hudEnabled)
+            hide(it->mWidgets);
+        ++it;
+    }
+}

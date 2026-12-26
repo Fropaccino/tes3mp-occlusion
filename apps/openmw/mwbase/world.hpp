@@ -356,6 +356,16 @@ namespace MWBase
 
             virtual void markCellAsUnchanged() = 0;
 
+            /*
+                Start of tes3mp addition
+
+                What is in the middle of the screen, however far away. The object stays empty for terrain and the like.
+            */
+            virtual bool castCameraRay(float maxDistance, MWWorld::Ptr& object, osg::Vec3f& point) = 0;
+            /*
+                End of tes3mp addition
+            */
+
             virtual MWWorld::Ptr  getFacedObject() = 0;
             ///< Return pointer to the object the player is looking at, if it is within activation range
 

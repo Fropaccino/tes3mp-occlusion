@@ -39,9 +39,10 @@ Networking *Worldstate::getNetworking()
 
 void Worldstate::addRecords()
 {
-    // The party's health, magicka and fatigue (see GUI/PartyBars) change all the time, so keep them out of the log
+    // The party's health, magicka and fatigue (see GUI/PartyBars) and places (GUI/PartyMarkers) change all the time,
+    // so keep them out of the log
     if (recordsType == mwmp::RECORD_TYPE::MISCELLANEOUS && miscellaneousRecords.size() == 1
-        && miscellaneousRecords.front().data.mId == "mt_party")
+        && (miscellaneousRecords.front().data.mId == "mt_party" || miscellaneousRecords.front().data.mId == "mt_partypos"))
     {
         RecordHelper::overrideRecord(miscellaneousRecords.front());
         return;

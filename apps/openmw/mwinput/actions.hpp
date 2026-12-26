@@ -73,6 +73,8 @@ namespace MWInput
         A_ZoomIn,
         A_ZoomOut,
 
+        A_PartyPing,                // Mark what the player looks at for their party (tes3mp)
+
         A_Last                      // Marker for the last item
     };
 }

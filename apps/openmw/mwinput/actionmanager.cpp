@@ -288,6 +288,9 @@ namespace MWInput
         case A_ToggleHUD:
             windowManager->toggleHud();
             break;
+        case A_PartyPing:
+            mwmp::Main::get().getGUIController()->pingForParty();
+            break;
         case A_ToggleDebug:
             windowManager->toggleDebugWindow();
             break;

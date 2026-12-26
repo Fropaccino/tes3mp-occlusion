@@ -33,6 +33,7 @@
 #include "GUI/GUIChat.hpp"
 #include "GUI/NameTags.hpp"
 #include "GUI/PartyBars.hpp"
+#include "GUI/PartyMarkers.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
@@ -55,6 +56,7 @@ void mwmp::GUIController::cleanUp()
     mPlayerMarkers.clear();
     mNameTags.reset();
     mPartyBars.reset();
+    mPartyMarkers.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -247,6 +249,21 @@ void mwmp::GUIController::updatePartyBars(float dt)
     if (!mPartyBars)
         mPartyBars.reset(new PartyBars);
     mPartyBars->update(dt);
+}
+
+void mwmp::GUIController::updatePartyMarkers(const osg::Camera& camera, float dt)
+{
+    if (mChat == nullptr)
+        return;
+    if (!mPartyMarkers)
+        mPartyMarkers.reset(new PartyMarkers);
+    mPartyMarkers->update(camera, dt);
+}
+
+void mwmp::GUIController::pingForParty()
+{
+    if (mPartyMarkers && !MWBase::Environment::get().getWindowManager()->isGuiMode())
+        mPartyMarkers->requestPing();
 }
 
 void mwmp::GUIController::processCustomMessageBoxInput(int pressedButton)

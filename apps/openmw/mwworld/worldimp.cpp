@@ -2291,6 +2291,34 @@ namespace MWWorld
         return facedObject;
     }
 
+    /*
+        Start of tes3mp addition
+
+        What is in the middle of the screen, however far away
+    */
+    bool World::castCameraRay(float maxDistance, MWWorld::Ptr& object, osg::Vec3f& point)
+    {
+        const MWRender::RenderingManager::RayResult ray = mRendering->castCameraToViewportRay(0.5f, 0.5f, maxDistance, true);
+        if (!ray.mHit)
+            return false;
+        point = ray.mHitPointWorld;
+        object = ray.mHitObject;
+        // Merged far away objects only know their number
+        if (object.isEmpty() && ray.mHitRefnum.hasContentFile())
+        {
+            for (CellStore* cellstore : mWorldScene->getActiveCells())
+            {
+                object = cellstore->searchViaRefNum(ray.mHitRefnum);
+                if (!object.isEmpty())
+                    break;
+            }
+        }
+        return true;
+    }
+    /*
+        End of tes3mp addition
+    */
+
     bool World::isCellExterior() const
     {
         const CellStore *currentCell = mWorldScene->getCurrentCell();

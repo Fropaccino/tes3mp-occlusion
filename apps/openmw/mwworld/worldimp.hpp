@@ -454,6 +454,16 @@ namespace MWWorld
 
             void markCellAsUnchanged() override;
 
+            /*
+                Start of tes3mp addition
+
+                What is in the middle of the screen, however far away
+            */
+            bool castCameraRay(float maxDistance, MWWorld::Ptr& object, osg::Vec3f& point) override;
+            /*
+                End of tes3mp addition
+            */
+
             MWWorld::Ptr getFacedObject() override;
             ///< Return pointer to the object the player is looking at, if it is within activation range
 

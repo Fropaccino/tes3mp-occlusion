@@ -1261,6 +1261,14 @@ void OMW::Engine::go()
             {
                 Log(Debug::Error) << "Error in party bars: " << e.what();
             }
+            try
+            {
+                mwmp::Main::get().getGUIController()->updatePartyMarkers(*mViewer->getCamera(), dt);
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Error) << "Error in party markers: " << e.what();
+            }
             /*
                 End of tes3mp addition
             */
