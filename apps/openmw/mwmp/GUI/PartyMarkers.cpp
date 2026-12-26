@@ -64,17 +64,14 @@ namespace
     const float sGrowTime = 0.25f;
 
     const int sFontHeight = 15;
-    const int sMemberIconSize = 14;
-    const int sPingIconSize = 26;
+    const int sMemberIconSize = 24;
+    const int sPingIconSize = 34;
     const int sEdgeX = 90;                      // markers of things out of view stay this far from the screen's edges
     const int sEdgeTop = 50;
     const int sEdgeBottom = 110;
 
-    const MyGUI::Colour sMemberColour(0.49f, 0.84f, 0.49f);
-    const MyGUI::Colour sDownColour(0.92f, 0.34f, 0.25f);
-    const MyGUI::Colour sSpotColour(0.98f, 0.80f, 0.36f);
-    const MyGUI::Colour sEnemyColour(1.f, 0.36f, 0.26f);
-    const MyGUI::Colour sThingColour(0.55f, 0.80f, 1.f);
+    const MyGUI::Colour sTextColour(0.875f, 0.788f, 0.624f);   // the sand color of the game's own menus
+    const MyGUI::Colour sAlarmColour(0.90f, 0.42f, 0.30f);
 
     std::string distanceText(float distance)
     {
@@ -133,29 +130,48 @@ namespace
         return ptr;
     }
 
-    /// White with a dark rim, so the widget's color shows and it stays readable in front of anything
-    osg::ref_ptr<osg::Texture2D> createIcon(const std::function<float(float, float)>& distanceToShape)
+    /// A gem in a bronze setting, lit from the upper left. The shape is the distance to its edge, negative inside,
+    /// with x and y from -1 to 1 and y pointing down the screen.
+    osg::ref_ptr<osg::Texture2D> createIcon(const std::function<float(float, float)>& shape, const osg::Vec3f& gemColour)
     {
         const int size = 64;
+        const float frame = 0.2f;
+        const float outline = 0.1f;
+        const osg::Vec3f bronze(0.70f, 0.55f, 0.32f);
+        const auto clamp = [] (float value) { return std::min(1.f, std::max(0.f, value)); };
+
         osg::ref_ptr<osg::Image> image = new osg::Image;
         image->allocateImage(size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-        for (int y = 0; y < size; ++y)
+        for (int row = 0; row < size; ++row)
         {
-            for (int x = 0; x < size; ++x)
+            for (int column = 0; column < size; ++column)
             {
-                // From -1 to 1, y pointing down the screen
-                const float distance = distanceToShape((x + 0.5f) / size * 2.f - 1.f, (y + 0.5f) / size * 2.f - 1.f);
-                const auto cover = [&] (float grow) { return std::min(1.f, std::max(0.f, (grow - distance) * size / 2.f + 0.5f)); };
-                const float inner = cover(0.f);
-                const float outer = cover(0.12f);
-                unsigned char* pixel = image->data(x, y);
-                pixel[0] = pixel[1] = pixel[2] = static_cast<unsigned char>(std::lround(255.f * inner));
-                pixel[3] = static_cast<unsigned char>(std::lround(255.f * std::max(inner, outer * 0.75f)));
+                const float x = (column + 0.5f) / size * 2.f - 1.f;
+                const float y = (row + 0.5f) / size * 2.f - 1.f;
+                const float distance = shape(x, y);
+                const auto cover = [&] (float edge) { return clamp((edge - distance) * size / 2.f + 0.5f); };
+
+                const float step = 1.f / size;
+                const float slopeX = (shape(x + step, y) - shape(x - step, y)) / (2.f * step);
+                const float slopeY = (shape(x, y + step) - shape(x, y - step)) / (2.f * step);
+                const float light = std::min(1.f, std::max(-1.f, -(slopeX * 0.6f + slopeY * 0.8f)));
+
+                // The frame is rounded, so its inner half faces the other way
+                const osg::Vec3f metal = bronze * (1.f + 0.55f * light * (-distance < frame / 2.f ? 1.f : -0.6f));
+                const osg::Vec3f gem = gemColour * (0.72f + 0.45f * light + 0.25f * clamp(-(x + y)));
+                const float inside = cover(-frame);
+                const float groove = clamp(1.f - std::abs(distance + frame) * size / 4.f);
+                const osg::Vec3f colour = (metal * (1.f - inside) + gem * inside) * (1.f - 0.6f * groove) * cover(0.f);
+
+                unsigned char* pixel = image->data(column, row);
+                for (int i = 0; i < 3; ++i)
+                    pixel[i] = static_cast<unsigned char>(std::lround(255.f * clamp(colour[i])));
+                pixel[3] = static_cast<unsigned char>(std::lround(255.f * std::max(cover(0.f), 0.8f * cover(outline))));
             }
         }
         osg::ref_ptr<osg::Texture2D> texture = new osg::Texture2D(image);
         texture->setResizeNonPowerOfTwoHint(false);
-        texture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR);
+        texture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::LINEAR_MIPMAP_LINEAR);
         texture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::LINEAR);
         texture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);
         texture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_EDGE);
@@ -182,16 +198,17 @@ void mwmp::PartyMarkers::createIcons()
 {
     if (mIcons[0])
         return;
-    // A diamond for people, a ring with a dot for places and things, an arrow pointing down at enemies
-    mIcons[Icon_Member].reset(new osgMyGUI::OSGTexture(createIcon([] (float x, float y)
-        { return (std::abs(x) + std::abs(y) - 0.8f) * 0.7071f; }).get()));
-    mIcons[Icon_Spot].reset(new osgMyGUI::OSGTexture(createIcon([] (float x, float y)
-    {
-        const float radius = std::sqrt(x * x + y * y);
-        return std::min(std::abs(radius - 0.66f) - 0.13f, radius - 0.22f);
-    }).get()));
-    mIcons[Icon_Enemy].reset(new osgMyGUI::OSGTexture(createIcon([] (float x, float y)
-        { return std::max(-0.65f - y, 0.8f * std::abs(x) + 0.6f * y - 0.42f); }).get()));
+    const auto diamond = [] (float x, float y) { return (std::abs(x) * 1.25f + std::abs(y) - 0.86f) / 1.6f; };
+    const auto circle = [] (float x, float y) { return std::sqrt(x * x + y * y) - 0.84f; };
+    const auto arrow = [] (float x, float y) { return std::max(-0.78f - y, 0.86f * std::abs(x) + 0.5f * y - 0.42f); };
+    const auto create = [&] (Icon icon, const std::function<float(float, float)>& shape, const osg::Vec3f& colour)
+        { mIcons[icon].reset(new osgMyGUI::OSGTexture(createIcon(shape, colour).get())); };
+    // A diamond for people, a disc for places and things, an arrow pointing down at enemies
+    create(Icon_Member, diamond, osg::Vec3f(0.35f, 0.62f, 0.32f));
+    create(Icon_MemberDown, diamond, osg::Vec3f(0.72f, 0.16f, 0.10f));
+    create(Icon_Spot, circle, osg::Vec3f(0.90f, 0.66f, 0.22f));
+    create(Icon_Thing, circle, osg::Vec3f(0.30f, 0.50f, 0.72f));
+    create(Icon_Enemy, arrow, osg::Vec3f(0.72f, 0.16f, 0.10f));
 }
 
 void mwmp::PartyMarkers::createWidgets(Widgets& widgets)
@@ -289,13 +306,16 @@ void mwmp::PartyMarkers::place(Widgets& widgets, const osg::Vec3f& position, con
     widgets.mIcon->setCoord(centreX - iconSize / 2, bottomY - iconSize, iconSize, iconSize);
     if (!widgets.mIcon->getVisible())
     {
-        widgets.mIcon->setRenderItemTexture(mIcons[icon].get());
-        widgets.mIcon->getSubWidgetMain()->_setUVSet(MyGUI::FloatRect(0.f, 0.f, 1.f, 1.f));
         widgets.mIcon->setVisible(true);
         for (MyGUI::TextBox* box : widgets.mText)
             box->setVisible(true);
     }
-    widgets.mIcon->setColour(colour);
+    if (widgets.mShownIcon != icon)
+    {
+        widgets.mShownIcon = icon;
+        widgets.mIcon->setRenderItemTexture(mIcons[icon].get());
+        widgets.mIcon->getSubWidgetMain()->_setUVSet(MyGUI::FloatRect(0.f, 0.f, 1.f, 1.f));
+    }
     widgets.mIcon->setAlpha(alpha);
 
     if (widgets.mCaption != caption)
@@ -547,8 +567,8 @@ void mwmp::PartyMarkers::updateMember(Member& member, const osg::Camera& camera,
         caption += "  (down)";
     else if (member.mInside)
         caption += "  (inside)";
-    place(member.mWidgets, position, camera, Icon_Member, sMemberIconSize, member.mDown ? sDownColour : sMemberColour,
-        caption, 0.9f, distance > sNearby || member.mDown);
+    place(member.mWidgets, position, camera, member.mDown ? Icon_MemberDown : Icon_Member, sMemberIconSize,
+        member.mDown ? sAlarmColour : sTextColour, caption, 0.9f, distance > sNearby || member.mDown);
 }
 
 bool mwmp::PartyMarkers::updatePing(Ping& ping, const osg::Camera& camera, float dt)
@@ -595,8 +615,8 @@ bool mwmp::PartyMarkers::updatePing(Ping& ping, const osg::Camera& camera, float
         caption += ping.mLabel + "  ";
     caption += distanceText(distance);
 
-    const Icon icon = ping.mKind == Kind_Enemy ? Icon_Enemy : Icon_Spot;
-    const MyGUI::Colour& colour = ping.mKind == Kind_Enemy ? sEnemyColour : ping.mKind == Kind_Spot ? sSpotColour : sThingColour;
+    const Icon icon = ping.mKind == Kind_Enemy ? Icon_Enemy : ping.mKind == Kind_Spot ? Icon_Spot : Icon_Thing;
+    const MyGUI::Colour& colour = ping.mKind == Kind_Enemy ? sAlarmColour : sTextColour;
 
     // Starts big to catch the eye
     const float grow = std::max(0.f, 1.f - ping.mAge / sGrowTime);

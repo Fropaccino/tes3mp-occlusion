@@ -55,7 +55,7 @@ namespace mwmp
         static const int sPingGuiId = 77710;
 
     private:
-        enum Icon { Icon_Member, Icon_Spot, Icon_Enemy, Icon_Count };
+        enum Icon { Icon_Member, Icon_MemberDown, Icon_Spot, Icon_Thing, Icon_Enemy, Icon_Count };
         enum Kind { Kind_Spot, Kind_Enemy, Kind_Actor, Kind_Object, Kind_Player, Kind_Count };
 
         struct Widgets
@@ -63,6 +63,7 @@ namespace mwmp
             MyGUI::ImageBox* mIcon = nullptr;
             std::array<MyGUI::TextBox*, 5> mText{}; // four for the outline, then the text itself
             std::string mCaption;
+            int mShownIcon = -1;
         };
 
         struct Member
