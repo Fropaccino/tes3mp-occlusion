@@ -1,0 +1,40 @@
+name: Publish tested build 23
+
+# One time: puts up as a DRAFT (Jabba publishes it) the zip of the tested "Test build" run as build-23, without building again
+on:
+  push:
+    branches: ['publish-build23']
+    paths: ['.github/workflows/publish-build23.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52060150704"
+      TARGET: "1580f9960d17f114e6bbcb42a6c169c549fb29a7"
+      EXE_SHA256: "08c8ef5cb5cab2251fc4d2ff56e37c25fd037adef0ca9348c900ccda82c4b0ea"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1580f9960d17f114e6bbcb42a6c169c549fb29a7
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 22:
+          - No more name box: the game joins as the character picked in the launcher, also when another window is in front while it loads. Needs launcher 1.10.9; with an older launcher the name box is still there.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-23 --draft TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 23)" --notes-file notes.md
