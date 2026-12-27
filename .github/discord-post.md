@@ -1,13 +1,14 @@
-**Game build 23: TES3MP 0.8.1 + occlusion culling**
+**Game build 24: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 23:**
-- No more name box: you join as the character you picked in the launcher, even if you alt-tab while it loads. Needs launcher 1.10.9.
+**New in build 24:**
+- Fixed crashes and black screens after an area resets, some of them after using Mark.
+- Other players no longer look half dressed when they wear something homemade.
 
-**From builds 14 to 22:** a red crosshair on things you don't own, a quest menu (**L**), an emote wheel (hold **B**), no friendly fire in parties, trading and Inspect.
+**From builds 14 to 23:** no name box when you join, a red crosshair on things you don't own, a quest menu (**L**), an emote wheel (hold **B**), no friendly fire in parties, trading and Inspect.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
