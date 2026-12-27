@@ -46,6 +46,8 @@ namespace mwmp
         void setAttributes();
         void setSkills();
         void setEquipment();
+        /// Put on items whose records weren't known yet
+        void retryEquipment();
         void setShapeshift();
         void setCell();
 
@@ -92,6 +94,7 @@ namespace mwmp
         std::string creatureRecordId;
 
         bool hasReceivedInitialEquipment;
+        bool isMissingEquipmentRecord;
         bool hasFinishedInitialTeleportation;
         bool isLevitationPurged;
 

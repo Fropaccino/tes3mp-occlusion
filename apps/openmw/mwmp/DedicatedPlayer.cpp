@@ -68,6 +68,7 @@ DedicatedPlayer::DedicatedPlayer(RakNet::RakNetGUID guid) : BasePlayer(guid)
     previousRace = npc.mRace;
 
     hasReceivedInitialEquipment = false;
+    isMissingEquipmentRecord = false;
     hasFinishedInitialTeleportation = false;
 
     isJumping = false;
@@ -340,6 +341,7 @@ void DedicatedPlayer::setEquipment()
     if (!ptr.getClass().hasInventoryStore(ptr)) return;
 
     bool equippedSomething = false;
+    isMissingEquipmentRecord = false;
 
     MWWorld::InventoryStore& invStore = ptr.getClass().getInventoryStore(ptr);
     for (int slot = 0; slot < MWWorld::InventoryStore::Slots; ++slot)
@@ -382,6 +384,14 @@ void DedicatedPlayer::setEquipment()
         if (packetRefId.empty() || equal)
             continue;
 
+        // The record of an item made by a player can arrive after the player wearing it, so put on the rest and
+        // come back for this one in retryEquipment()
+        if (MWBase::Environment::get().getWorld()->getStore().find(Misc::StringUtils::lowerCase(packetRefId)) == 0)
+        {
+            isMissingEquipmentRecord = true;
+            continue;
+        }
+
         const int count = equipmentItems[slot].count;
         ptr.getClass().getContainerStore(ptr).add(packetRefId, count, ptr);
         // Equip items silently if this is the first time equipment is being set for this character
@@ -392,6 +402,12 @@ void DedicatedPlayer::setEquipment()
     // Only track the initial equipment as received if at least one item has been equipped
     if (equippedSomething)
         hasReceivedInitialEquipment = true;
+}
+
+void DedicatedPlayer::retryEquipment()
+{
+    if (reference && isMissingEquipmentRecord)
+        setEquipment();
 }
 
 void DedicatedPlayer::setShapeshift()

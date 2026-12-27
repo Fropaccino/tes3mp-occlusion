@@ -3,6 +3,9 @@
 
 #include "../WorldstateProcessor.hpp"
 
+#include "apps/openmw/mwmp/DedicatedPlayer.hpp"
+#include "apps/openmw/mwmp/PlayerList.hpp"
+
 namespace mwmp
 {
     class ProcessorRecordDynamic final: public WorldstateProcessor
@@ -16,6 +19,11 @@ namespace mwmp
         virtual void Do(WorldstatePacket &packet, Worldstate &worldstate)
         {
             worldstate.addRecords();
+
+            PlayerList::forEach([](const RakNet::RakNetGUID&, DedicatedPlayer& player)
+            {
+                player.retryEquipment();
+            });
         }
     };
 }
