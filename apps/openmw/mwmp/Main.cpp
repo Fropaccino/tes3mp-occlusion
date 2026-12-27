@@ -46,6 +46,7 @@
 #include "CellController.hpp"
 #include "MechanicsHelper.hpp"
 #include "RecordHelper.hpp"
+#include "VoiceSurroundings.hpp"
 
 using namespace mwmp;
 
@@ -96,6 +97,7 @@ Main::Main()
     mLocalPlayer = new LocalPlayer();
     mGUIController = new GUIController();
     mCellController = new CellController();
+    mVoiceSurroundings = new VoiceSurroundings();
 
     server = "mp.tes3mp.com";
     port = 25565;
@@ -104,6 +106,7 @@ Main::Main()
 Main::~Main()
 {
     LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "tes3mp stopped");
+    delete mVoiceSurroundings;
     delete mNetworking;
     delete mLocalSystem;
     delete mLocalPlayer;
@@ -200,6 +203,7 @@ void Main::frame(float dt)
     PlayerList::update(dt);
     get().getCellController()->updateDedicated(dt);
     get().updateWorld(dt);
+    get().mVoiceSurroundings->update(dt);
 
     get().getGUIController()->update(dt);
 }

@@ -12,6 +12,7 @@ namespace mwmp
     class LocalSystem;
     class LocalPlayer;
     class Networking;
+    class VoiceSurroundings;
 
     class Main
     {
@@ -60,6 +61,7 @@ namespace mwmp
 
         GUIController *mGUIController;
         CellController *mCellController;
+        VoiceSurroundings *mVoiceSurroundings;
 
         std::string server;
         unsigned short port;
