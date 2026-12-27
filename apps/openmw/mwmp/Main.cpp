@@ -53,6 +53,12 @@ Main *Main::pMain = 0;
 std::string Main::address = "";
 std::string Main::serverPassword = TES3MP_DEFAULT_PASSW;
 std::string Main::resourceDir = "";
+std::string Main::launcherName = "";
+
+const std::string &Main::getLauncherName()
+{
+    return launcherName;
+}
 
 std::string Main::getResDir()
 {
@@ -133,6 +139,15 @@ bool Main::init(std::vector<std::string> &content, Files::Collections &collectio
 
     int logLevel = manager.getInt("logLevel", "General");
     TimedLog::SetLevel(logLevel);
+
+    // The launcher passes the name through the environment and not as an option, because an older game would
+    // refuse to start with an option it doesn't know. It looks for the log line below: without it, it types
+    // the name into the name box instead.
+    if (const char *name = std::getenv("MT_CHARACTER_NAME"))
+        launcherName = std::string(name).substr(0, 31);
+    if (!launcherName.empty())
+        LOG_MESSAGE_SIMPLE(TimedLog::LOG_INFO, "Character name from the launcher: %s", launcherName.c_str());
+
     if (address.empty())
     {
         pMain->server = manager.getString("destinationAddress", "General");

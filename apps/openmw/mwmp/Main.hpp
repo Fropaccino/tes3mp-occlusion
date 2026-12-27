@@ -33,6 +33,9 @@ namespace mwmp
 
         static std::string getResDir();
 
+        // The character picked in the launcher, or an empty string if the game was started without it
+        static const std::string &getLauncherName();
+
         Networking *getNetworking() const;
         LocalSystem *getLocalSystem() const;
         LocalPlayer *getLocalPlayer() const;
@@ -45,6 +48,7 @@ namespace mwmp
         static std::string resourceDir;
         static std::string address;
         static std::string serverPassword;
+        static std::string launcherName;
         Main (const Main&);
         ///< not implemented
         Main& operator= (const Main&);

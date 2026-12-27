@@ -149,7 +149,14 @@ bool LocalPlayer::processCharGen()
         switch (charGenState.currentStage)
         {
         case 0:
-            windowManager->pushGuiMode(MWGui::GM_Name);
+            // No name box if the launcher has already told us who is playing
+            if (!Main::getLauncherName().empty())
+            {
+                MWBase::Environment::get().getMechanicsManager()->setPlayerName(Main::getLauncherName());
+                charGenState.currentStage++;
+            }
+            else
+                windowManager->pushGuiMode(MWGui::GM_Name);
             break;
         case 1:
             windowManager->pushGuiMode(MWGui::GM_Race);

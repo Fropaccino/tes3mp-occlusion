@@ -354,6 +354,17 @@ namespace MWGui
 
     void CharacterCreation::onReviewActivateDialog(int parDialog)
     {
+        /*
+            Start of tes3mp addition
+
+            A name picked in the launcher can't be changed here
+        */
+        if (parDialog == ReviewDialog::NAME_DIALOG && !mwmp::Main::getLauncherName().empty())
+            return;
+        /*
+            End of tes3mp addition
+        */
+
         MWBase::Environment::get().getWindowManager()->removeDialog(mReviewDialog);
         mReviewDialog = nullptr;
         mCreationStage = CSE_ReviewNext;
