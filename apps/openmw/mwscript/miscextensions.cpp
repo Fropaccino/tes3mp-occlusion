@@ -1030,7 +1030,7 @@ namespace MWScript
                             through a script, as long as we haven't already communicated
                             a deletion for it
                         */
-                        if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() &&
+                        if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && ptr.isInCell() &&
                             ptr.getRefData().getLastCommunicatedState() != MWWorld::RefData::StateCommunication::Deleted)
                         {
                             ptr.getRefData().setLastCommunicatedState(MWWorld::RefData::StateCommunication::Deleted);

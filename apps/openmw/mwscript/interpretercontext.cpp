@@ -65,6 +65,13 @@ namespace MWScript
     {
         mCurrentScriptName = name;
     }
+
+    bool InterpreterContext::isReferenceInWorld() const
+    {
+        // An item that is being carried by the player has no cell to send packets about, and carried items in general
+        // have no unique index that the server could find them by
+        return !mReference.isEmpty() && mReference.isInCell();
+    }
     /*
         End of tes3mp addition
     */
@@ -220,7 +227,7 @@ namespace MWScript
             Send an ID_CLIENT_SCRIPT_LOCAL packet when a local short changes its value if
             it is being set in a script that has been approved for packet sending
         */
-        if (sendPackets)
+        if (sendPackets && isReferenceInWorld())
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();
@@ -257,7 +264,7 @@ namespace MWScript
             Send an ID_CLIENT_SCRIPT_LOCAL packet when a local long changes its value if
             it is being set in a script that has been approved for packet sending
         */
-        if (sendPackets)
+        if (sendPackets && isReferenceInWorld())
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();
@@ -300,7 +307,7 @@ namespace MWScript
             its value has changed enough and it is being set in a script that has been approved
             for packet sending
         */
-        if (floor(oldValue) != floor(value) && sendPackets)
+        if (floor(oldValue) != floor(value) && sendPackets && isReferenceInWorld())
         {
             mwmp::ObjectList *objectList = mwmp::Main::get().getNetworking()->getObjectList();
             objectList->reset();

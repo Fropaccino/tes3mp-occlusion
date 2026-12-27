@@ -74,6 +74,8 @@ namespace MWScript
             virtual void trackContextType(unsigned short contextType);
 
             virtual void trackCurrentScriptName(const std::string& name);
+
+            bool isReferenceInWorld() const;
             /*
                 End of tes3mp addition
             */
