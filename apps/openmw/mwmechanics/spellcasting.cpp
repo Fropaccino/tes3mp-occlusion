@@ -427,6 +427,26 @@ namespace MWMechanics
         short effectId = effect.mId;
         if (target.getClass().canLock(target))
         {
+            /*
+                Start of tes3mp addition
+
+                When someone else's game runs the caster, it also tells the server about the lock, so only show the
+                glow here. Otherwise every game nearby would report the same spell as its own player's, and
+                opening a lock would count as a crime of this game's player
+            */
+            if ((effectId == ESM::MagicEffect::Lock || effectId == ESM::MagicEffect::Open) && !caster.isEmpty()
+                && (mwmp::PlayerList::isDedicatedPlayer(caster)
+                    || mwmp::Main::get().getCellController()->isDedicatedActor(caster)))
+            {
+                if (MWRender::Animation* animation = MWBase::Environment::get().getWorld()->getAnimation(target))
+                    animation->addSpellCastGlow(MWBase::Environment::get().getWorld()->getStore()
+                        .get<ESM::MagicEffect>().find(effectId));
+                return true;
+            }
+            /*
+                End of tes3mp addition
+            */
+
             if (effectId == ESM::MagicEffect::Lock)
             {
                 const MWWorld::ESMStore& store = MWBase::Environment::get().getWorld()->getStore();
