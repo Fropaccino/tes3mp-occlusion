@@ -1,13 +1,13 @@
-**Game build 20: TES3MP 0.8.1 + occlusion culling**
+**Game build 21: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 20:**
-- See your own name and title in third person (press **H** to turn it on), now with your speaker icon while you talk.
+**New in build 21:**
+- A quest menu on **L** (or **H** > Quests): search your quests, see what to do next first, and follow one so it stays on your screen.
 
-**From builds 14 to 18:** an emote wheel with pictures (hold **B**), no friendly fire in parties, a trade window, Inspect, and party members on the World map.
+**From builds 14 to 20:** your own name in third person, an emote wheel with pictures (hold **B**), no friendly fire in parties, a trade window, Inspect, and party members on the World map.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
