@@ -1,0 +1,43 @@
+name: Publish tested build 24
+
+# One time: puts up as a DRAFT (Jabba publishes it) the zip of the tested "Test build" run as build-24, without building again
+on:
+  push:
+    branches: ['publish-build24']
+    paths: ['.github/workflows/publish-build24.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52067074734"
+      TARGET: "69f9cdfd0a4d08fe0b11ae92c1d0e730089733f7"
+      EXE_SHA256: "6ac8014ff883e605ca50f28fe8e0cd0c83bf7f8d879cfa253bedb8e96457ecd6"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 69f9cdfd0a4d08fe0b11ae92c1d0e730089733f7
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 23:
+          - Fixed crashes and black screens after an area resets (the Mark spell, scripts of items in containers, several areas resetting at once).
+          - Other players are fully dressed when they wear something homemade.
+          - Chests no longer set off the "picked up" script of the items in them.
+          - Tells launcher 1.10.10 (not out yet) how voices sound where you are. With older launchers nothing changes.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-24 --draft TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 24)" --notes-file notes.md
