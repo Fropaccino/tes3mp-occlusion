@@ -1449,8 +1449,20 @@ namespace MWMechanics
             player.getClass().getNpcStats(player).setBounty(player.getClass().getNpcStats(player).getBounty()
                                                       + arg);
 
+            /*
+                Start of tes3mp change (major)
+
+                Sleeping in someone else's bed is still a crime, but it is no reason to be expelled from a faction
+            */
+            if (type == OT_SleepingInOwnedBed)
+            {
+                // Only the bounty and the reactions of the witnesses above
+            }
+            /*
+                End of tes3mp change (major)
+            */
             // If committing a crime against a faction member, expell from the faction
-            if (!victim.isEmpty() && victim.getClass().isNpc())
+            else if (!victim.isEmpty() && victim.getClass().isNpc())
             {
                 std::string factionID = victim.getClass().getPrimaryFaction(victim);
 
