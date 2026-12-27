@@ -91,6 +91,7 @@ off for good or change the distance, add this to `settings.cfg`:
     max distance = 4000
 
 The server can let you see your own name and title in third person too (build 19).
+The voice chat icon then shows above your own head as well while you talk (build 20).
 
 ## Talking mouths and smoother players (build 14)
 

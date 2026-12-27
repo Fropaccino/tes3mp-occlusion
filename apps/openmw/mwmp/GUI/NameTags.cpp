@@ -20,6 +20,7 @@
 
 #include <components/esm/loadmgef.hpp>
 #include <components/esm/loadmisc.hpp>
+#include <components/esm/loadstat.hpp>
 #include <components/misc/stringops.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/settings/settings.hpp>
@@ -30,6 +31,8 @@
 #include "../../mwbase/world.hpp"
 
 #include "../../mwmechanics/creaturestats.hpp"
+
+#include "../../mwrender/animation.hpp"
 
 #include "../../mwworld/class.hpp"
 #include "../../mwworld/esmstore.hpp"
@@ -353,7 +356,10 @@ void mwmp::NameTags::update(const osg::Camera& camera, float dt)
     if (hudEnabled)
         updateOwn(camera, dt);
     else
+    {
         hide(mOwn);
+        showOwnSpeakingIcon(false);
+    }
 
     PlayerList::forEach([&] (const RakNet::RakNetGUID& guid, DedicatedPlayer& player)
     {
@@ -455,6 +461,7 @@ void mwmp::NameTags::updateOwn(const osg::Camera& camera, float dt)
         mOwn.mAlpha = 0.f;
         mOwn.mTimeToCheck = 0.f;
         hide(mOwn);
+        showOwnSpeakingIcon(false);
         return;
     }
 
@@ -474,9 +481,38 @@ void mwmp::NameTags::updateOwn(const osg::Camera& camera, float dt)
             setText(mOwn.mName, name);
             setTitle(mOwn, name, true);
         }
+
+        showOwnSpeakingIcon(mOwn.mInSight
+            && ptr.getClass().getCreatureStats(ptr).getActiveSpells().isSpellActive(sSpeakingSpell));
     }
 
     draw(mOwn, ptr, camera, getDistance(ptr, camera), limitRange(mMaxDistance), dt);
+}
+
+void mwmp::NameTags::showOwnSpeakingIcon(bool shouldShow)
+{
+    if (!shouldShow && !mHasOwnSpeakingIcon)
+        return;
+
+    MWBase::World* world = MWBase::Environment::get().getWorld();
+    MWRender::Animation* animation = world->getAnimation(world->getPlayerPtr());
+    if (!animation)
+        return;
+
+    // Other players get the icon from the effect of the spell (MechanicsHelper::createSpellGfx), but we don't
+    const int effectId = ESM::MagicEffect::ExtraSpell;
+    if (shouldShow)
+    {
+        const ESM::MagicEffect* effect = world->getStore().get<ESM::MagicEffect>().search(effectId);
+        const ESM::Static* icon = effect ? world->getStore().get<ESM::Static>().search(effect->mHit) : nullptr;
+        if (!icon || icon->mModel.empty())
+            return;
+        // Does nothing while the icon is already there
+        animation->addEffect("meshes\\" + icon->mModel, effectId, true, "", effect->mParticle);
+    }
+    else
+        animation->removeEffect(effectId);
+    mHasOwnSpeakingIcon = shouldShow;
 }
 
 void mwmp::NameTags::updateEnemies(const osg::Camera& camera, float dt)
