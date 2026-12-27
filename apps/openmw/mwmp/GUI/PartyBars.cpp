@@ -220,6 +220,7 @@ void mwmp::PartyBars::showEffects(Row& row, const std::string& name)
 
 void mwmp::PartyBars::update(float dt)
 {
+    mBottom = 0;
     if (!mEnabled)
         return;
 
@@ -280,5 +281,7 @@ void mwmp::PartyBars::update(float dt)
         top += row.mRoot->getHeight() + sRowGap;
         ++shown;
     }
+    if (shown > 0)
+        mBottom = top;
     hideFrom(shown);
 }

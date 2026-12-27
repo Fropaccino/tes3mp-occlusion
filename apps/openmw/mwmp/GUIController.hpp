@@ -39,6 +39,9 @@ namespace mwmp
     class EmoteWheel;
     class PlayerTradeWindow;
     class InspectWindow;
+    class QuestMarks;
+    class QuestWindow;
+    class QuestTracker;
     class GUIController
     {
     public:
@@ -48,7 +51,8 @@ namespace mwmp
             GM_TES3MP_InputBox,
             GM_TES3MP_ListBox,
             GM_TES3MP_PlayerTrade,
-            GM_TES3MP_Inspect
+            GM_TES3MP_Inspect,
+            GM_TES3MP_Quests
 
         };
         GUIController();
@@ -91,6 +95,10 @@ namespace mwmp
         /// Popup for a journal update during a conversation, when the game only adds a line to the conversation
         void showJournalPopup(const std::string& quest);
         void updateEmoteWheel(float dt);
+        /// The followed quest on the screen; call it after updatePartyBars
+        void updateQuestTracker(float dt);
+        /// Opens the quest menu, or closes it when it's open
+        void toggleQuestMenu();
 
         /// Null until the player is in the game
         EmoteWheel* getEmoteWheel() { return mEmoteWheel.get(); }
@@ -113,6 +121,7 @@ namespace mwmp
         ESM::CustomMarker createMarker(const RakNet::RakNetGUID &guid);
         PlayerMarkerCollection mPlayerMarkers;
     private:
+        QuestMarks& getQuestMarks();
         void setGlobalMapMarkerTooltip(MWGui::MapWindow *mapWindow ,MyGUI::Widget* markerWidget, int x, int y);
 
     private:
@@ -125,6 +134,9 @@ namespace mwmp
         std::unique_ptr<MenuWindow> mMenuWindow;
         std::unique_ptr<PlayerTradeWindow> mTradeWindow;
         std::unique_ptr<InspectWindow> mInspectWindow;
+        std::unique_ptr<QuestMarks> mQuestMarks;
+        std::unique_ptr<QuestTracker> mQuestTracker;
+        std::unique_ptr<QuestWindow> mQuestWindow;
         osg::Group* mSceneRoot = nullptr;
         int keySay;
         int keyChatMode;

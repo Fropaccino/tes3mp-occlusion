@@ -77,6 +77,8 @@ namespace MWInput
 
         A_EmoteWheel,               // Shows the emotes while held (multiplayer)
 
+        A_QuestMenu,                // Opens and closes the quest menu (multiplayer)
+
         A_Last                      // Marker for the last item
     };
 }

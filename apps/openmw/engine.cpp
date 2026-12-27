@@ -1264,6 +1264,14 @@ void OMW::Engine::go()
             }
             try
             {
+                mwmp::Main::get().getGUIController()->updateQuestTracker(dt);
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Error) << "Error in the followed quest: " << e.what();
+            }
+            try
+            {
                 mwmp::Main::get().getGUIController()->updatePartyMarkers(*mViewer->getCamera(), dt);
             }
             catch (const std::exception& e)

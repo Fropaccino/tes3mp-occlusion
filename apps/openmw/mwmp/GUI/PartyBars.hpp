@@ -33,6 +33,9 @@ namespace mwmp
 
         void update(float dt);
 
+        /// Where the right side of the screen is free again, or 0 without a party
+        int getBottom() const { return mBottom; }
+
     private:
         static const int sStatCount = 3;
 
@@ -70,6 +73,7 @@ namespace mwmp
         std::map<std::string, std::vector<Effect>> mEffects; // by player name, harmful ones first
         std::vector<Row> mRows;         // created when first needed, then reused
         float mTimeToCheck = 0.f;
+        int mBottom = 0;
         const bool mEnabled;
     };
 }

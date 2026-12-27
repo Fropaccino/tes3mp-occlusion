@@ -38,6 +38,9 @@
 #include "GUI/EmoteWheel.hpp"
 #include "GUI/PlayerTradeWindow.hpp"
 #include "GUI/InspectWindow.hpp"
+#include "GUI/QuestLog.hpp"
+#include "GUI/QuestTracker.hpp"
+#include "GUI/QuestWindow.hpp"
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
@@ -66,6 +69,9 @@ void mwmp::GUIController::cleanUp()
     mMenuWindow.reset();
     mTradeWindow.reset();
     mInspectWindow.reset();
+    mQuestTracker.reset();
+    mQuestWindow.reset();
+    mQuestMarks.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -111,6 +117,14 @@ void mwmp::GUIController::setChatVisible(bool chatVisible)
 
 void mwmp::GUIController::showDialogList(const mwmp::BasePlayer::GUIMessageBox &guiMessageBox)
 {
+    if (guiMessageBox.id == QuestWindow::sMessageId)
+    {
+        if (mMenuWindow)
+            mMenuWindow->closeIfAnswered();
+        toggleQuestMenu();
+        return;
+    }
+
     if (guiMessageBox.id == PlayerTradeWindow::sMessageId || guiMessageBox.id == InspectWindow::sMessageId)
     {
         if (mMenuWindow)
@@ -318,6 +332,43 @@ void mwmp::GUIController::updateEmoteWheel(float dt)
     if (!mEmoteWheel)
         mEmoteWheel.reset(new EmoteWheel);
     mEmoteWheel->update(dt);
+}
+
+mwmp::QuestMarks& mwmp::GUIController::getQuestMarks()
+{
+    if (!mQuestMarks)
+        mQuestMarks.reset(new QuestMarks);
+    mQuestMarks->setCharacter(Main::get().getLocalPlayer()->npc.mName);
+    return *mQuestMarks;
+}
+
+void mwmp::GUIController::updateQuestTracker(float dt)
+{
+    if (mChat == nullptr || !Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    QuestMarks& marks = getQuestMarks();
+    if (!mQuestTracker)
+        mQuestTracker.reset(new QuestTracker(marks));
+    mQuestTracker->update(dt, mPartyBars ? mPartyBars->getBottom() : 0);
+}
+
+void mwmp::GUIController::toggleQuestMenu()
+{
+    if (mQuestWindow && mQuestWindow->isVisible())
+    {
+        mQuestWindow->exit();
+        return;
+    }
+
+    MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+    if (windowManager->isGuiMode() || !windowManager->getJournalAllowed() || !Main::get().getLocalPlayer()->isLoggedIn())
+        return;
+    QuestMarks& marks = getQuestMarks();
+    if (!mQuestWindow)
+        mQuestWindow.reset(new QuestWindow(marks));
+    windowManager->playSound("book open");
+    windowManager->pushGuiMode(static_cast<MWGui::GuiMode>(GM_TES3MP_Quests));
+    mQuestWindow->show();
 }
 
 void mwmp::GUIController::processCustomMessageBoxInput(int pressedButton)

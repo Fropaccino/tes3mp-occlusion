@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- The quest menu (QuestWindow.cpp places most of it) -->
+<MyGUI type="Layout">
+    <Widget type="Window" skin="MW_Window" layer="Windows" position="0 0 900 600" name="_Main">
+        <Property key="Caption" value="Quests"/>
+        <Property key="Visible" value="false"/>
+
+        <Widget type="Button" skin="MW_Button" position="0 4 90 24" name="ActiveTab">
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+        <Widget type="Button" skin="MW_Button" position="94 4 90 24" name="FinishedTab">
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+        <Widget type="Button" skin="MW_Button" position="188 4 90 24" name="HiddenTab">
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+
+        <Widget type="Widget" skin="" position="0 36 350 26" name="SearchRow">
+            <Widget type="TextBox" skin="SandText" position="4 0 56 26" align="Left Top">
+                <Property key="Caption" value="Search:"/>
+                <Property key="TextAlign" value="Left VCenter"/>
+            </Widget>
+            <Widget type="EditBox" skin="MW_TextEdit" position="62 0 288 26" align="Stretch" name="Search"/>
+        </Widget>
+
+        <Widget type="Widget" skin="MW_Box" position="0 70 350 480" name="ListBox">
+            <Widget type="Widget" skin="" position="4 4 326 472" align="Stretch" name="List">
+                <Property key="NeedKey" value="true"/>
+                <Property key="NeedMouse" value="true"/>
+                <Widget type="TextBox" skin="SandText" position="8 6 310 60" align="HStretch Top" name="Nothing">
+                    <Property key="TextAlign" value="Left Top"/>
+                    <Property key="NeedMouse" value="false"/>
+                </Widget>
+            </Widget>
+            <Widget type="ScrollBar" skin="MW_VScroll" position="332 4 14 472" align="Right VStretch" name="ListScroll"/>
+        </Widget>
+
+        <Widget type="Widget" skin="MW_Box" position="358 4 530 546" name="Details">
+            <Widget type="ImageBox" skin="ImageBox" position="12 12 32 32" name="Icon">
+                <Property key="NeedMouse" value="false"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandBrightText" position="56 10 460 18" name="Title">
+                <Property key="TextAlign" value="Left Top"/>
+                <Property key="NeedMouse" value="false"/>
+            </Widget>
+            <Widget type="TextBox" skin="SandText" position="56 28 460 18" name="Status">
+                <Property key="TextAlign" value="Left Top"/>
+                <Property key="NeedMouse" value="false"/>
+            </Widget>
+            <Widget type="ScrollView" skin="MW_ScrollView" position="12 52 514 490" name="EntryView">
+                <Property key="CanvasAlign" value="Left Top"/>
+                <Widget type="TextBox" skin="SandText" position="0 0 480 100" align="Left Top" name="Entries">
+                    <Property key="TextAlign" value="Left Top"/>
+                    <Property key="NeedMouse" value="false"/>
+                </Widget>
+            </Widget>
+        </Widget>
+
+        <Widget type="Button" skin="MW_Button" position="358 558 80 24" name="FollowButton">
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+        <Widget type="Button" skin="MW_Button" position="446 558 80 24" name="HideButton">
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+        <Widget type="Button" skin="MW_Button" position="700 558 90 24" name="JournalButton">
+            <Property key="Caption" value="Old journal"/>
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+        <Widget type="Button" skin="MW_Button" position="800 558 80 24" name="CloseButton">
+            <Property key="Caption" value="#{sClose}"/>
+            <Property key="NeedKey" value="false"/>
+        </Widget>
+    </Widget>
+</MyGUI>

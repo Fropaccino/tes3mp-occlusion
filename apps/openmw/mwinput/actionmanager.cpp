@@ -303,6 +303,9 @@ namespace MWInput
         case A_PartyPing:
             mwmp::Main::get().getGUIController()->pingForParty();
             break;
+        case A_QuestMenu:
+            mwmp::Main::get().getGUIController()->toggleQuestMenu();
+            break;
         case A_ToggleDebug:
             windowManager->toggleDebugWindow();
             break;
