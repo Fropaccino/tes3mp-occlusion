@@ -89,6 +89,7 @@ void Cell::updateLocal(bool forceUpdate)
                     cellController->removeLocalActorRecord(mapIndex);
                     delete actor;
                     localActors.erase(it++);
+                    continue;
                 }
                 else
                 {
@@ -585,6 +586,27 @@ void Cell::uninitializeDedicatedActors()
     }
 
     dedicatedActors.clear();
+}
+
+void Cell::forgetActor(const std::string& actorIndex)
+{
+    auto localActor = localActors.find(actorIndex);
+
+    if (localActor != localActors.end())
+    {
+        Main::get().getCellController()->removeLocalActorRecord(actorIndex);
+        delete localActor->second;
+        localActors.erase(localActor);
+    }
+
+    auto dedicatedActor = dedicatedActors.find(actorIndex);
+
+    if (dedicatedActor != dedicatedActors.end())
+    {
+        Main::get().getCellController()->removeDedicatedActorRecord(actorIndex);
+        delete dedicatedActor->second;
+        dedicatedActors.erase(dedicatedActor);
+    }
 }
 
 LocalActor *Cell::getLocalActor(std::string actorIndex)

@@ -201,6 +201,9 @@ namespace MWWorld
                 on-the-fly cell resets that don't cause crashes
             */
             void clearMovesToCells();
+
+            /// Get the objects that belong to this cell but are currently in another one
+            std::vector<MWWorld::Ptr> getObjectsMovedToOtherCells() const;
             /*
                 End of tes3mp addition
             */

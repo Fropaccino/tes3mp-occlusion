@@ -40,6 +40,7 @@ namespace mwmp
         void uninitializeLocalActors();
         void uninitializeDedicatedActors(ActorList& actorList);
         void uninitializeDedicatedActors();
+        void forgetActor(const std::string& actorIndex);
 
         virtual LocalActor *getLocalActor(std::string actorIndex);
         virtual DedicatedActor *getDedicatedActor(std::string actorIndex);

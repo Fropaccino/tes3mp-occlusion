@@ -22,6 +22,8 @@ namespace mwmp
         void initializeCell(const ESM::Cell& cell);
         void uninitializeCell(const ESM::Cell& cell);
         void uninitializeCells();
+        /// Stop tracking an actor whose reference is about to be freed
+        void forgetActor(const MWWorld::Ptr& ptr);
 
         void readPositions(mwmp::ActorList& actorList);
         void readAnimFlags(mwmp::ActorList& actorList);

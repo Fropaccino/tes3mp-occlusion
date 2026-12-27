@@ -243,7 +243,8 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
                     if (!containerItem.soul.empty())
                         newPtr.getCellRef().setSoul(containerItem.soul);
 
-                    containerStore.add(newPtr, containerItem.count, ownerPtr);
+                    // The items belong to this container, not to the player looking into it
+                    containerStore.add(newPtr, containerItem.count, ptrFound);
                 }
 
                 else if (action == BaseObjectList::REMOVE && containerItem.actionCount > 0)
@@ -291,7 +292,7 @@ void ObjectList::editContainers(MWWorld::CellStore* cellStore)
                                     {
                                         MWWorld::Ptr ptrPlayer = MWBase::Environment::get().getWorld()->getPlayerPtr();
                                         MWWorld::ContainerStore &playerStore = ptrPlayer.getClass().getContainerStore(ptrPlayer);
-                                        *playerStore.add(itemPtr, containerItem.actionCount, ownerPtr, false);
+                                        *playerStore.add(itemPtr, containerItem.actionCount, ptrPlayer, false);
                                     }
                                 }
                             }

@@ -404,10 +404,23 @@ namespace MWWorld
             MWWorld::CellStore *otherCell = reference.second;
             
             otherCell->mMovedHere.erase(reference.first);
+
+            // This reference is about to be freed, so it can't stay in the other cell's list
+            otherCell->updateMergedRefs();
         }
 
-        mMovedHere.empty();
-        mMovedToAnotherCell.empty();
+        mMovedHere.clear();
+        mMovedToAnotherCell.clear();
+    }
+
+    std::vector<MWWorld::Ptr> CellStore::getObjectsMovedToOtherCells() const
+    {
+        std::vector<MWWorld::Ptr> objects;
+
+        for (const auto &reference : mMovedToAnotherCell)
+            objects.emplace_back(reference.first, reference.second);
+
+        return objects;
     }
     /*
         End of tes3mp addition

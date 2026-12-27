@@ -498,49 +498,67 @@ void Worldstate::setWeather()
 void Worldstate::resetCells(std::vector<ESM::Cell>* cells)
 {
     MWBase::World* world = MWBase::Environment::get().getWorld();
+    CellController* cellController = mwmp::Main::get().getCellController();
 
-    bool haveUnloadedActiveCells = false;
     ESM::Cell playerCell = *world->getPlayerPtr().getCell()->getCell();
     ESM::Position playerPos = world->getPlayerPtr().getRefData().getPosition();
-    std::vector<RakNet::RakNetGUID> playersInCell;
 
-    for (auto cell : *cells)
+    bool haveUnloadedActiveCells = false;
+    std::map<RakNet::RakNetGUID, ESM::Cell> movedPlayers;
+
+    // The CellStores of all these cells are about to be freed, so move every DedicatedPlayer whose reference or own
+    // position is in one of them to the temporary holding interior cell
+    const ESM::Cell placeholderCell = *world->getInterior(RecordHelper::getPlaceholderInteriorCellName())->getCell();
+
+    mwmp::PlayerList::forEach([&](const RakNet::RakNetGUID& otherGuid, DedicatedPlayer& dedicatedPlayer)
     {
-        if (!haveUnloadedActiveCells)
+        if (!dedicatedPlayer.getRef())
+            return;
+
+        const MWWorld::Ptr otherPtr = dedicatedPlayer.getPtr();
+
+        for (const auto& cell : *cells)
         {
-            if (world->isCellActive(cell))
+            if (cellController->isSameCell(cell, dedicatedPlayer.cell) ||
+                (otherPtr.isInCell() && cellController->isSameCell(cell, *otherPtr.getCell()->getCell())))
             {
-                playersInCell = mwmp::PlayerList::getPlayersInCell(cell);
-
-                // If there are any DedicatedPlayers in this cell, also move them to the temporary holding interior cell
-                if (!playersInCell.empty())
-                {
-                    for (RakNet::RakNetGUID otherGuid : playersInCell)
-                    {
-                        DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::getPlayer(otherGuid);
-                        dedicatedPlayer->cell = *world->getInterior(RecordHelper::getPlaceholderInteriorCellName())->getCell();
-                        dedicatedPlayer->setCell();
-                    }
-                }
-
-                // Change to temporary holding interior cell
-                world->changeToInteriorCell(RecordHelper::getPlaceholderInteriorCellName(), playerPos, true, true);
-
-                mwmp::Main::get().getCellController()->uninitializeCells();
-                world->unloadActiveCells();
-
-                haveUnloadedActiveCells = true;
+                movedPlayers[otherGuid] = dedicatedPlayer.cell;
+                break;
             }
         }
+    });
 
+    for (const auto& movedPlayer : movedPlayers)
+    {
+        DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::getPlayer(movedPlayer.first);
+        dedicatedPlayer->cell = placeholderCell;
+        dedicatedPlayer->setCell();
+    }
+
+    for (const auto& cell : *cells)
+    {
+        if (world->isCellActive(cell))
+        {
+            // Change to temporary holding interior cell
+            world->changeToInteriorCell(RecordHelper::getPlaceholderInteriorCellName(), playerPos, true, true);
+
+            cellController->uninitializeCells();
+            world->unloadActiveCells();
+
+            haveUnloadedActiveCells = true;
+            break;
+        }
+    }
+
+    for (const auto& cell : *cells)
         world->clearCellStore(cell);
 
-        for (RakNet::RakNetGUID otherGuid : playersInCell)
-        {
-            DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::getPlayer(otherGuid);
-            dedicatedPlayer->cell = cell;
-            dedicatedPlayer->setCell();
-        }
+    // Put everyone back in the cell they were in
+    for (const auto& movedPlayer : movedPlayers)
+    {
+        DedicatedPlayer* dedicatedPlayer = mwmp::PlayerList::getPlayer(movedPlayer.first);
+        dedicatedPlayer->cell = movedPlayer.second;
+        dedicatedPlayer->setCell();
     }
 
     // Move the player from their temporary holding cell to their previous cell

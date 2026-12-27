@@ -11,6 +11,7 @@ namespace MWWorld
     class ESMStore;
     class CellStore;
     class RefData;
+    class ContainerStore;
 
     /// \brief List of active local scripts
     class LocalScripts
@@ -22,6 +23,20 @@ namespace MWWorld
         public:
 
             LocalScripts (const MWWorld::ESMStore& store);
+
+            /*
+                Start of tes3mp addition
+
+                The items of a ContainerStore are gone once it is destroyed, so their scripts have to go with it
+            */
+            ~LocalScripts();
+            LocalScripts(const LocalScripts&) = delete;
+            LocalScripts& operator=(const LocalScripts&) = delete;
+
+            static void containerStoreDestroyed(const ContainerStore* store);
+            /*
+                End of tes3mp addition
+            */
 
             void startIteration();
             ///< Set the iterator to the begin of the script list.

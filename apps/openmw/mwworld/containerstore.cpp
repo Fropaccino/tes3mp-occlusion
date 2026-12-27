@@ -161,7 +161,18 @@ MWWorld::ContainerStore::ContainerStore()
     , mSeed()
     , mPtr() {}
 
-MWWorld::ContainerStore::~ContainerStore() {}
+MWWorld::ContainerStore::~ContainerStore()
+{
+    /*
+        Start of tes3mp addition
+
+        Don't leave scripts behind that run on the items freed here
+    */
+    LocalScripts::containerStoreDestroyed(this);
+    /*
+        End of tes3mp addition
+    */
+}
 
 MWWorld::ConstContainerStoreIterator MWWorld::ContainerStore::cbegin (int mask) const
 {

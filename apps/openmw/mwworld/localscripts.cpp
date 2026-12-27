@@ -64,10 +64,57 @@ namespace
 
 }
 
+/*
+    Start of tes3mp addition
+
+    ContainerStores can outlive the World's LocalScripts when the game closes, so only reach them through this
+*/
+static MWWorld::LocalScripts* sCurrentLocalScripts = nullptr;
+/*
+    End of tes3mp addition
+*/
+
 MWWorld::LocalScripts::LocalScripts (const MWWorld::ESMStore& store) : mStore (store)
 {
     mIter = mScripts.end();
+    sCurrentLocalScripts = this;
 }
+
+/*
+    Start of tes3mp addition
+
+    Forget the scripts of items whose ContainerStore is being destroyed: their references are freed with it,
+    and running them afterwards crashes the game
+*/
+MWWorld::LocalScripts::~LocalScripts()
+{
+    if (sCurrentLocalScripts == this)
+        sCurrentLocalScripts = nullptr;
+}
+
+void MWWorld::LocalScripts::containerStoreDestroyed(const ContainerStore* store)
+{
+    if (!sCurrentLocalScripts)
+        return;
+
+    auto& scripts = sCurrentLocalScripts->mScripts;
+
+    for (auto iter = scripts.begin(); iter != scripts.end();)
+    {
+        if (iter->second.mContainerStore == store)
+        {
+            if (iter == sCurrentLocalScripts->mIter)
+                ++sCurrentLocalScripts->mIter;
+
+            iter = scripts.erase(iter);
+        }
+        else
+            ++iter;
+    }
+}
+/*
+    End of tes3mp addition
+*/
 
 void MWWorld::LocalScripts::startIteration()
 {

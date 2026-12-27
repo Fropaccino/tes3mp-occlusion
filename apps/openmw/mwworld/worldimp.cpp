@@ -3086,8 +3086,32 @@ namespace MWWorld
         MWWorld::CellStore *cellStore = cellController->getCellStore(cell);
 
         if (cellStore != nullptr)
+        {
+            // Objects from this cell that are now in another one are about to be freed as well, so take them out of
+            // the world and out of our actor lists first
+            for (const MWWorld::Ptr& movedPtr : cellStore->getObjectsMovedToOtherCells())
+            {
+                deleteObject(movedPtr);
+                cellController->forgetActor(movedPtr);
+            }
+
             cellStore->clearMovesToCells();
+            mLocalScripts.clearCell(cellStore);
+        }
+
+        // The Mark spell remembers a CellStore too
+        MWWorld::CellStore* markedCell = nullptr;
+        ESM::Position markedPosition;
+        mPlayer->getMarkedPosition(markedCell, markedPosition);
+        const bool isMarkedCell = markedCell != nullptr && markedCell == cellStore;
+
+        if (isMarkedCell)
+            mPlayer->markPosition(nullptr, markedPosition);
+
         mCells.clear(cell);
+
+        if (isMarkedCell)
+            mPlayer->markPosition(cellController->getCellStore(cell), markedPosition);
     }
     /*
         End of tes3mp addition

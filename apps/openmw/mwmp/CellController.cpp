@@ -118,6 +118,14 @@ void CellController::uninitializeCell(const ESM::Cell& cell)
     }
 }
 
+void CellController::forgetActor(const MWWorld::Ptr& ptr)
+{
+    const std::string actorIndex = generateMapIndex(ptr);
+
+    for (auto& cell : cellsInitialized)
+        cell.second->forgetActor(actorIndex);
+}
+
 void CellController::uninitializeCells()
 {
     if (cellsInitialized.size() > 0)

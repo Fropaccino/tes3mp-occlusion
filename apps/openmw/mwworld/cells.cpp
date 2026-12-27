@@ -106,6 +106,10 @@ void MWWorld::Cells::clear()
 */
 void MWWorld::Cells::clear(const ESM::Cell& cell)
 {
+    // The cache points at CellStores, so don't let it keep one that is about to be freed
+    std::fill(mIdCache.begin(), mIdCache.end(), std::make_pair("", (MWWorld::CellStore*)nullptr));
+    mIdCacheIndex = 0;
+
     if (cell.isExterior())
     {
         std::pair <int, int> cellCoordinates;
