@@ -227,9 +227,9 @@ void mwmp::QuestWindow::layoutButtons()
     place(mFollow, left);
     place(mHide, left);
     left = mMainWidget->getClientCoord().width - mClose->getTextSize().width - sButtonPadding;
-    const int closeLeft = left;
     place(mClose, left);
-    left = closeLeft - sSpacing - mJournal->getTextSize().width - sButtonPadding;
+    // Below the list, so it doesn't get in the way of the others in a small window
+    left = 0;
     place(mJournal, left);
 }
 
