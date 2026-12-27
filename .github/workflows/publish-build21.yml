@@ -1,0 +1,40 @@
+name: Publish tested build 21
+
+# One time: publishes the zip of the tested "Test build" run as build-21, without building again
+on:
+  push:
+    branches: ['publish-build21']
+    paths: ['.github/workflows/publish-build21.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52050695458"
+      TARGET: "0abc35dd9e8a58e36c7fd669df5941e841f4813d"
+      EXE_SHA256: "5024564362b7762d664f753c76bdf2e09b501cd4762f55cbc50e84b96e6d9781"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0abc35dd9e8a58e36c7fd669df5941e841f4813d
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 20:
+          - New quest menu on L (or H > Quests): search, newest entry first, follow a quest on screen, hide quests. The key can be changed under Options > Controls.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-21 TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 21)" --notes-file notes.md
