@@ -26,6 +26,7 @@ namespace
     const int sWidth = 900;
     const int sHeight = 600;
     const int sScreenMargin = 20;
+    const int sMinListWidth = 330;  // the tabs above it need this
 
     const int sSpacing = 8;
     const int sLineHeight = 18;
@@ -90,6 +91,7 @@ mwmp::QuestWindow::QuestWindow(QuestMarks& marks)
     getWidget(mTabs[Tab_Active], "ActiveTab");
     getWidget(mTabs[Tab_Finished], "FinishedTab");
     getWidget(mTabs[Tab_Hidden], "HiddenTab");
+    getWidget(mBackground, "Background");
     getWidget(mSearchRow, "SearchRow");
     getWidget(mSearch, "Search");
     getWidget(mListBox, "ListBox");
@@ -172,7 +174,8 @@ void mwmp::QuestWindow::layoutWindow()
 
     const int width = window->getClientCoord().width;
     const int height = window->getClientCoord().height;
-    const int listWidth = width * 2 / 5;
+    mBackground->setCoord(0, 0, width, height);
+    const int listWidth = std::max(sMinListWidth, width * 2 / 5);
     const int bottom = height - sButtonHeight - sSpacing;
 
     int top = sSpacing / 2 + sButtonHeight + sSpacing;

@@ -20,7 +20,6 @@ namespace
     const int sWidth = 300;
     const int sMargin = 12;         // from the edges of the screen
     const int sPadding = 8;
-    const int sLineHeight = 18;
     const size_t sMaxLines = 7;     // of the journal entry; the rest is in the quest menu
     const float sBackgroundAlpha = 0.35f;
 
@@ -36,11 +35,6 @@ namespace
         text->setTextShadow(true);
         text->setTextShadowColour(MyGUI::Colour::Black);
         return text;
-    }
-
-    int countLines(const std::string& text)
-    {
-        return 1 + static_cast<int>(std::count(text.begin(), text.end(), '\n'));
     }
 }
 
@@ -102,14 +96,14 @@ void mwmp::QuestTracker::readQuest()
     mText->setCaption(text);
 
     int top = sPadding / 2;
-    const auto place = [&] (MyGUI::TextBox* widget, const std::string& caption)
+    const auto place = [&] (MyGUI::TextBox* widget)
     {
-        const int height = countLines(caption) * sLineHeight;
+        const int height = widget->getTextSize().height;
         widget->setCoord(sPadding, top, textWidth, height);
         top += height;
     };
-    place(mTitle, title);
-    place(mText, text);
+    place(mTitle);
+    place(mText);
     mRoot->setSize(sWidth, top + sPadding / 2);
     mBackground->setCoord(0, 0, sWidth, top + sPadding / 2);
 }

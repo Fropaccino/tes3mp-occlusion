@@ -84,6 +84,7 @@ namespace mwmp
         int mScroll = 0;
 
         MyGUI::Button* mTabs[Tab_Count];
+        MyGUI::Widget* mBackground;
         MyGUI::Widget* mSearchRow;
         MyGUI::EditBox* mSearch;
         MyGUI::Widget* mListBox;

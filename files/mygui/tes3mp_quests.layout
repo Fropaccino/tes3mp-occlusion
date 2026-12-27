@@ -6,6 +6,12 @@
         <Property key="Caption" value="Quests"/>
         <Property key="Visible" value="false"/>
 
+        <!-- The chat would shine through the window -->
+        <Widget type="Widget" skin="BlackBG" position="0 0 884 572" align="Stretch" name="Background">
+            <Property key="NeedMouse" value="false"/>
+            <Property key="Alpha" value="0.8"/>
+        </Widget>
+
         <Widget type="Button" skin="MW_Button" position="0 4 90 24" name="ActiveTab">
             <Property key="NeedKey" value="false"/>
         </Widget>
