@@ -1,15 +1,13 @@
-**Game build 22: TES3MP 0.8.1 + occlusion culling**
+**Game build 23: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 22:**
-- The crosshair turns red on things that belong to someone else, beds too.
-- Trying to sleep in an owned bed no longer gets you expelled from your guild.
-- Other players' Lock and Open spells no longer count as yours.
+**New in build 23:**
+- No more name box: you join as the character you picked in the launcher, even if you alt-tab while it loads. Needs launcher 1.10.9.
 
-**From builds 14 to 21:** a quest menu (**L**), an emote wheel (hold **B**), no friendly fire in parties, trading and Inspect.
+**From builds 14 to 22:** a red crosshair on things you don't own, a quest menu (**L**), an emote wheel (hold **B**), no friendly fire in parties, trading and Inspect.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
