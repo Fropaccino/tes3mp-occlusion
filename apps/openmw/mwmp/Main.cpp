@@ -221,6 +221,9 @@ void Main::updateWorld(float dt) const
         mNetworking->getPlayerPacket(ID_PLAYER_BASEINFO)->Send();
         mNetworking->getPlayerPacket(ID_LOADED)->Send();
         mLocalPlayer->updateStatsDynamic(true);
+        // The server asks for this too and the login waits for both reports. Without the name box, the server's
+        // request can come in before the first regular update, which then has nothing left to report.
+        mLocalPlayer->updateEquipment(true);
         get().getGUIController()->setChatVisible(true);
     }
     else
