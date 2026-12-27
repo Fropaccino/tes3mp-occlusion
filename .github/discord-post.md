@@ -19,7 +19,7 @@ Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
 1. Close the game and the launcher.
 2. Make a backup copy of your TES3MP folder (the one the launcher uses).
 3. Extract the zip, then copy everything inside the `TES3MP-0.8.1-occlusion` folder into your TES3MP folder. Replace files when asked.
-4. Open `Documents\My Games\OpenMW\settings.cfg` in Notepad and add this line under `[Camera]`. If there's no `[Camera]` line, add both lines at the end of the file:
+4. Open `Documents\My Games\OpenMW\settings.cfg` in Notepad and add this line under `[Camera]`. If it isn't there, add both lines at the end:
 ```
 [Camera]
 occlusion culling = true
