@@ -1,0 +1,40 @@
+name: Publish tested build 20
+
+# One time: publishes the zip of the tested "Test build" run as build-20, without building again
+on:
+  push:
+    branches: ['publish-build20']
+    paths: ['.github/workflows/publish-build20.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52034848760"
+      TARGET: "d95ed638c5baa00e8c679bb8d4b6e727b3945bd9"
+      EXE_SHA256: "c7fc52ad6418d0ca0f68f0a74b23032bef3a0fc1a831d73ed7bf75bef17fb160"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d95ed638c5baa00e8c679bb8d4b6e727b3945bd9
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 19:
+          - Your own speaker icon shows above your head while you talk, if you turned on your own name in the player menu (H).
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-20 TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 20)" --notes-file notes.md
