@@ -52,10 +52,10 @@ namespace
     // part of the building at all.
     float getEchoOfModel(const std::string& model)
     {
+        static const std::vector<std::string> rock = { "cave", "_rock", "boulder", "_bldr", "stalag" };
         static const std::vector<std::string> bareStone = {
             // caves and mines
-            "cave", "_rock", "boulder", "_bldr", "stalag", "_stal", "_stl", "_lava_", "_mold_", "_mud_", "_py_",
-            "_icesheet", "_kwama", "_mine",
+            "_stal", "_stl", "_lava_", "_mold_", "_mud_", "_py_", "_icesheet", "_kwama", "_mine",
             // ruins, tombs, strongholds and sewers
             "_dwrv", "_dwe", "_dae", "_strong", "_velothi", "_sewer", "_swr", "_om_", "_omc_", "_sotha", "_nec_",
             "_crypt", "_crpt", "_tomb", "_ar_", "_impruin", "_impbig", "_dreu", "_skyrend", "_arena", "_v_plaza",
@@ -68,10 +68,12 @@ namespace
 
         const size_t slash = model.find_last_of("\\/");
         const std::string name = "_" + (slash == std::string::npos ? model : model.substr(slash + 1));
-        if (containsAny(name, bareStone))
+        if (containsAny(name, rock))
             return 1.f;
         if (name.find("_in_") == std::string::npos && !containsAny(model, { "\\i\\", "/i/" }))
-            return -1.f;
+            return -1.f; // such as the bar in a tavern, "furn_com_rm_bar"
+        if (containsAny(name, bareStone))
+            return 1.f;
         return containsAny(name, furnishedStone) ? 0.35f : 0.f;
     }
 
