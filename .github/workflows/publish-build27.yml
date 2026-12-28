@@ -1,0 +1,44 @@
+name: Publish tested build 27
+
+# One time: releases the zip of the tested "Test build" run as build-27, without building again
+on:
+  push:
+    branches: ['publish-build27']
+    paths: ['.github/workflows/publish-build27.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52220801817"
+      TARGET: "87140dc53081ee9a42f6f80a39d9507ef1712599"
+      EXE_SHA256: "7cd9bb5eb7bdacbb850d7ebfa533b301c452b25374de11e3e58c03975fa01744"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 87140dc53081ee9a42f6f80a39d9507ef1712599
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 26:
+          - Containers have a search box.
+          - Spells and magic items show the icon of their first effect in the spells window.
+          - Merchants who repair have a "Repair All" button with the total price.
+          - Repairs by a merchant are sent to the server, so items that aren't worn stay repaired after the next login.
+          - TGA textures whose footer wrongly says they have no transparency keep it (picked comberry bushes of Graphic Herbalism).
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-27 TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 27)" --notes-file notes.md
