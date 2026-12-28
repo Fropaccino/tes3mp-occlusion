@@ -71,6 +71,14 @@ set(EMOTE_ICON_FILES
 
 copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} resources/vfs/mt/emotes "${EMOTE_ICON_FILES}")
 
+# The buttons on the rows of a menu, made by files/menu/icons.py
+set(MENU_ICON_FILES
+    mt/menu/cross.png
+    mt/menu/quill.png
+)
+
+copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} resources/vfs/mt/menu "${MENU_ICON_FILES}")
+
 # Our own emotes, made by files/emotes/export.py
 copy_resource_file("${SDIR}/animations/xbase_anim/mt_emotes.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_anim/mt_emotes.kf")
 copy_resource_file("${SDIR}/animations/xbase_animkna/mt_emotes.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_animkna/mt_emotes.kf")

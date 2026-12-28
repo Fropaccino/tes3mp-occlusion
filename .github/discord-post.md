@@ -1,14 +1,16 @@
-**Game build 25: TES3MP 0.8.1 + occlusion culling**
+**Game build 26: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
+**New in build 26:** a quill and an X next to each mark in the Recall menu, to rename or remove it.
+
 **New in build 25:**
 - Mark can remember up to 4 places: 2 from Mysticism 50, 3 from 75, 4 at 100. Recall then asks where to go.
 - Fixed a crash with some items, like the Stone of Septimia.
 
-**From builds 14 to 24:** no name box when you join, a red crosshair on things you don't own, a quest menu (**L**), an emote wheel (hold **B**), no friendly fire in parties, trading.
+**From builds 14 to 24:** a quest menu (**L**), an emote wheel (hold **B**), trading.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
