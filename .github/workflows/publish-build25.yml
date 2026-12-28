@@ -1,0 +1,41 @@
+name: Publish tested build 25
+
+# One time: puts up as a DRAFT (Jabba publishes it) the zip of the tested "Test build" run as build-25, without building again
+on:
+  push:
+    branches: ['publish-build25']
+    paths: ['.github/workflows/publish-build25.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52196252619"
+      TARGET: "319cde62713a2e0b051b4778119ecd6e143c89b8"
+      EXE_SHA256: "c37090fa577033722a86347ea734e90bb05bb0d0e3800a095aaac49462afdef7"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 319cde62713a2e0b051b4778119ecd6e143c89b8
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 24:
+          - Mark can remember up to 4 places, depending on Mysticism (2 from 50, 3 from 75, 4 at 100). Recall then asks which one to go to. The server decides this, so on other servers Mark and Recall work as always.
+          - Fixed a crash when putting on or carrying items whose script the server follows, such as the Stone of Septimia.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-25 --draft TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 25)" --notes-file notes.md
