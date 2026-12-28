@@ -59,6 +59,7 @@ namespace MWGui
         getWidget(mTakeButton, "TakeButton");
         getWidget(mCloseButton, "CloseButton");
         getWidget(mFilterEdit, "FilterEdit");
+        getWidget(mButtonBox, "ButtonBox");
 
         getWidget(mItemView, "ItemView");
         mItemView->eventBackgroundClicked += MyGUI::newDelegate(this, &ContainerWindow::onBackgroundSelected);
@@ -255,6 +256,9 @@ namespace MWGui
         }
 
         mDisposeCorpseButton->setVisible(loot);
+        // Leave no gap for the button when it isn't shown
+        mDisposeCorpseButton->setUserString("Hidden", loot ? "false" : "true");
+        mButtonBox->setSize(mButtonBox->getSize());
 
         mSortModel = new SortFilterItemModel(mModel);
         mSortModel->setNameFilter(mFilterEdit->getCaption());

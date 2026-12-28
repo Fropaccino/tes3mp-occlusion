@@ -11,8 +11,6 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/windowmanager.hpp"
 
-#include "../mwmechanics/spellutil.hpp"
-
 #include "tooltips.hpp"
 
 namespace MWGui
@@ -140,10 +138,10 @@ namespace MWGui
                 group.push_back(costChance);
                 Gui::SharedStateButton::createButtonGroup(group);
 
-                mLines.emplace_back(t, costChance, i, createSchoolIcon(spell.mSchool));
+                mLines.emplace_back(t, costChance, i, createIcon(spell.mIcon));
             }
             else
-                mLines.emplace_back(t, (MyGUI::Widget*)nullptr, i, createSchoolIcon(spell.mSchool));
+                mLines.emplace_back(t, (MyGUI::Widget*)nullptr, i, createIcon(spell.mIcon));
 
             t->setStateSelected(spell.mSelected);
         }
@@ -151,12 +149,11 @@ namespace MWGui
         layoutWidgets();
     }
 
-    MyGUI::Widget* SpellView::createSchoolIcon(int school)
+    MyGUI::Widget* SpellView::createIcon(const std::string& icon)
     {
-        if (school < 0 || school > 5)
+        if (icon.empty())
             return nullptr;
 
-        const std::string icon = "icons\\k\\" + ESM::Skill::sIconNames[MWMechanics::spellSchoolToSkill(school)];
         MyGUI::ImageBox* image = mScrollView->createWidget<MyGUI::ImageBox>("ImageBox",
             MyGUI::IntCoord(0, 0, sIconSize, sIconSize), MyGUI::Align::Left | MyGUI::Align::Top);
         image->setImageTexture(MWBase::Environment::get().getWindowManager()->correctIconPath(icon));

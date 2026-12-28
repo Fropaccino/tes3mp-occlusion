@@ -68,7 +68,7 @@ namespace MWGui
             /// the widget on the left side of the row (if there is one)
             MyGUI::Widget* mRightWidget;
 
-            /// picture of the school of magic in front of the name (if there is one)
+            /// icon of the first effect in front of the name (if there is one)
             MyGUI::Widget* mIconWidget;
 
             /// index to item in mModel that row is showing information for
@@ -88,7 +88,7 @@ namespace MWGui
 
         void layoutWidgets();
         void addGroup(const std::string& label1, const std::string& label2);
-        MyGUI::Widget* createSchoolIcon(int school);
+        MyGUI::Widget* createIcon(const std::string& icon);
         void adjustSpellWidget(const Spell& spell, SpellModel::ModelIndex index, MyGUI::Widget* widget);
 
         void onSpellSelected(MyGUI::Widget* _sender);

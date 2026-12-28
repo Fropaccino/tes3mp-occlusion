@@ -70,6 +70,7 @@ namespace MWGui
         MyGUI::Button* mTakeButton;
         MyGUI::Button* mCloseButton;
         MyGUI::EditBox* mFilterEdit;
+        MyGUI::Widget* mButtonBox;
 
         void onItemSelected(int index);
         void onBackgroundSelected();

@@ -27,6 +27,14 @@ namespace
         return leftName.compare(rightName) < 0;
     }
 
+    std::string getFirstEffectIcon(const ESM::EffectList& effects, const MWWorld::ESMStore& store)
+    {
+        if (effects.mList.empty())
+            return std::string();
+        const ESM::MagicEffect* effect = store.get<ESM::MagicEffect>().search(effects.mList.front().mEffectID);
+        return effect ? effect->mIcon : std::string();
+    }
+
 }
 
 namespace MWGui
@@ -106,13 +114,12 @@ namespace MWGui
 
             Spell newSpell;
             newSpell.mName = spell->mName;
-            // For a spell with several effects this is the school that decides the chance to cast it
-            const float successChance = MWMechanics::getSpellSuccessChance(spell, mActor, &newSpell.mSchool);
+            newSpell.mIcon = getFirstEffectIcon(spell->mEffects, esmStore);
             if (spell->mData.mType == ESM::Spell::ST_Spell)
             {
                 newSpell.mType = Spell::Type_Spell;
                 std::string cost = std::to_string(spell->mData.mCost);
-                std::string chance = std::to_string(int(successChance));
+                std::string chance = std::to_string(int(MWMechanics::getSpellSuccessChance(spell, mActor)));
                 newSpell.mCostColumn = cost + "/" + chance;
             }
             else
@@ -155,12 +162,7 @@ namespace MWGui
             newSpell.mCount = item.getRefData().getCount();
             newSpell.mType = Spell::Type_EnchantedItem;
             newSpell.mSelected = invStore.getSelectedEnchantItem() == it;
-            if (!enchant->mEffects.mList.empty())
-            {
-                const ESM::MagicEffect* effect = esmStore.get<ESM::MagicEffect>().search(enchant->mEffects.mList.front().mEffectID);
-                if (effect)
-                    newSpell.mSchool = effect->mData.mSchool;
-            }
+            newSpell.mIcon = getFirstEffectIcon(enchant->mEffects, esmStore);
 
             // FIXME: move to mwmechanics
             if (enchant->mData.mType == ESM::Enchantment::CastOnce)

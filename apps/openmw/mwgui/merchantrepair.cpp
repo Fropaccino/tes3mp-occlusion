@@ -14,6 +14,8 @@
 #include "../mwmp/Main.hpp"
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ObjectList.hpp"
+#include "../mwmp/LocalPlayer.hpp"
+#include "../mwmp/MechanicsHelper.hpp"
 /*
     End of tes3mp addition
 */
@@ -167,7 +169,23 @@ void MerchantRepair::repair(const std::vector<MWWorld::Ptr>& items, int price)
 
     for (const MWWorld::Ptr& item : items)
     {
+        /*
+            Start of tes3mp change (minor)
+
+            Send PlayerInventory packets that replace the original item with the repaired one,
+            otherwise items that aren't equipped are damaged again after the next login
+        */
+        mwmp::LocalPlayer *localPlayer = mwmp::Main::get().getLocalPlayer();
+        const int count = item.getRefData().getCount();
+        const mwmp::Item removedItem = MechanicsHelper::getItem(item, count);
+
         item.getCellRef().setCharge(item.getClass().getItemMaxHealth(item));
+
+        localPlayer->sendItemChange(MechanicsHelper::getItem(item, count), mwmp::InventoryChanges::ADD);
+        localPlayer->sendItemChange(removedItem, mwmp::InventoryChanges::REMOVE);
+        /*
+            End of tes3mp change (minor)
+        */
 
         player.getClass().getContainerStore(player).restack(item);
     }

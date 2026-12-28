@@ -20,7 +20,7 @@ namespace MWGui
         std::string mName;
         std::string mCostColumn; // Cost/chance or Cost/charge
         std::string mId; // Item ID or spell ID
-        int mSchool; // School of magic, -1 if there is none
+        std::string mIcon; // Icon of the first effect, its color shows the school of magic
         MWWorld::Ptr mItem; // Only for Type_EnchantedItem
         int mCount; // Only for Type_EnchantedItem
         bool mSelected; // Is this the currently selected spell/item (only one can be selected at a time)
@@ -28,7 +28,6 @@ namespace MWGui
 
         Spell()
             : mType(Type_Spell)
-            , mSchool(-1)
             , mCount(0)
             , mSelected(false)
             , mActive(false)
