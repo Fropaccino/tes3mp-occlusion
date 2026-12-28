@@ -1283,6 +1283,9 @@ namespace MWGui
         {
             const GuiMode mode = mGuiModes.back();
             mKeyboardNavigation->saveFocus(mode);
+            // After searching in one container, the next one starts with its button again and not in the search box
+            if (mode == GM_Container)
+                mKeyboardNavigation->forgetTextFocus(mode);
             mGuiModes.pop_back();
             mGuiModeStates[mode].update(false);
             if (!noSound)

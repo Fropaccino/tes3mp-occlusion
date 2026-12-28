@@ -1,5 +1,6 @@
 #include "keyboardnavigation.hpp"
 
+#include <MyGUI_EditBox.h>
 #include <MyGUI_InputManager.h>
 #include <MyGUI_WidgetManager.h>
 #include <MyGUI_Button.h>
@@ -93,6 +94,13 @@ void KeyboardNavigation::restoreFocus(int mode)
         if (w && w->getVisible() && w->getEnabled())
             MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(found->second);
     }
+}
+
+void KeyboardNavigation::forgetTextFocus(int mode)
+{
+    std::map<int, MyGUI::Widget*>::iterator found = mKeyFocus.find(mode);
+    if (found != mKeyFocus.end() && found->second && found->second->castType<MyGUI::EditBox>(false))
+        mKeyFocus.erase(found);
 }
 
 void KeyboardNavigation::_unlinkWidget(MyGUI::Widget *widget)
