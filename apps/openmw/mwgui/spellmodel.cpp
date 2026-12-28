@@ -27,6 +27,14 @@ namespace
         return leftName.compare(rightName) < 0;
     }
 
+    std::string getFirstEffectIcon(const ESM::EffectList& effects, const MWWorld::ESMStore& store)
+    {
+        if (effects.mList.empty())
+            return std::string();
+        const ESM::MagicEffect* effect = store.get<ESM::MagicEffect>().search(effects.mList.front().mEffectID);
+        return effect ? effect->mIcon : std::string();
+    }
+
 }
 
 namespace MWGui
@@ -106,6 +114,7 @@ namespace MWGui
 
             Spell newSpell;
             newSpell.mName = spell->mName;
+            newSpell.mIcon = getFirstEffectIcon(spell->mEffects, esmStore);
             if (spell->mData.mType == ESM::Spell::ST_Spell)
             {
                 newSpell.mType = Spell::Type_Spell;
@@ -153,6 +162,7 @@ namespace MWGui
             newSpell.mCount = item.getRefData().getCount();
             newSpell.mType = Spell::Type_EnchantedItem;
             newSpell.mSelected = invStore.getSelectedEnchantItem() == it;
+            newSpell.mIcon = getFirstEffectIcon(enchant->mEffects, esmStore);
 
             // FIXME: move to mwmechanics
             if (enchant->mData.mType == ESM::Enchantment::CastOnce)

@@ -1,6 +1,9 @@
 #include "imagemanager.hpp"
 
 #include <cassert>
+#include <iterator>
+#include <sstream>
+#include <string>
 #include <osgDB/Registry>
 
 #include <components/debug/debuglog.hpp>
@@ -37,6 +40,20 @@ namespace
             data[3*i+2] = (255);
         }
         return warningImage;
+    }
+
+    // Morrowind doesn't know the TGA 2.0 footer, and some files have one that wrongly says they have no alpha channel.
+    // The ignoreTga2Fields option is only understood by newer versions of OSG's TGA plugin than the one we ship, so
+    // the footer's signature is blanked before the plugin gets to see it.
+    Files::IStreamPtr withoutTga2Footer(std::istream& stream)
+    {
+        static const std::string signature = "TRUEVISION-XFILE.";
+        std::string data((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        const std::size_t signatureSize = signature.size() + 1; // null-terminated
+        if (data.size() >= signatureSize
+                && data.compare(data.size() - signatureSize, signature.size(), signature) == 0)
+            data.replace(data.size() - signatureSize, signature.size(), signature.size(), '\0');
+        return Files::IStreamPtr(new std::istringstream(data, std::ios::in | std::ios::binary));
     }
 
 }
@@ -136,6 +153,7 @@ namespace Resource
                 int alphaBPP = header[17] & 0x0F;
                 killAlpha = depth == 16 && alphaBPP == 1;
                 stream->seekg(0);
+                stream = withoutTga2Footer(*stream);
             }
 
             osgDB::ReaderWriter::ReadResult result = reader->readImage(*stream, mOptions);

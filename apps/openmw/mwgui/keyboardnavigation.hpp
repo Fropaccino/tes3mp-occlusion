@@ -19,6 +19,9 @@ namespace MWGui
         void saveFocus(int mode);
         void restoreFocus(int mode);
 
+        /// Forget the saved focus if it is a text field, so the next restoreFocus doesn't start typing in it
+        void forgetTextFocus(int mode);
+
         void _unlinkWidget(MyGUI::Widget* widget) override;
 
         void onFrame();

@@ -69,9 +69,12 @@ namespace MWGui
         MyGUI::Button* mDisposeCorpseButton;
         MyGUI::Button* mTakeButton;
         MyGUI::Button* mCloseButton;
+        MyGUI::EditBox* mFilterEdit;
+        MyGUI::Widget* mButtonBox;
 
         void onItemSelected(int index);
         void onBackgroundSelected();
+        void onNameFilterChanged(MyGUI::EditBox* _sender);
         void dragItem(MyGUI::Widget* sender, int count);
         void dropItem();
         void onCloseButtonClicked(MyGUI::Widget* _sender);

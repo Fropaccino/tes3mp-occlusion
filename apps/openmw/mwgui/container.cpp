@@ -2,6 +2,7 @@
 
 #include <MyGUI_InputManager.h>
 #include <MyGUI_Button.h>
+#include <MyGUI_EditBox.h>
 
 /*
     Start of tes3mp addition
@@ -57,6 +58,8 @@ namespace MWGui
         getWidget(mDisposeCorpseButton, "DisposeCorpseButton");
         getWidget(mTakeButton, "TakeButton");
         getWidget(mCloseButton, "CloseButton");
+        getWidget(mFilterEdit, "FilterEdit");
+        getWidget(mButtonBox, "ButtonBox");
 
         getWidget(mItemView, "ItemView");
         mItemView->eventBackgroundClicked += MyGUI::newDelegate(this, &ContainerWindow::onBackgroundSelected);
@@ -65,6 +68,7 @@ namespace MWGui
         mDisposeCorpseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &ContainerWindow::onDisposeCorpseButtonClicked);
         mCloseButton->eventMouseButtonClick += MyGUI::newDelegate(this, &ContainerWindow::onCloseButtonClicked);
         mTakeButton->eventMouseButtonClick += MyGUI::newDelegate(this, &ContainerWindow::onTakeAllButtonClicked);
+        mFilterEdit->eventEditTextChange += MyGUI::newDelegate(this, &ContainerWindow::onNameFilterChanged);
 
         setCoord(200,0,600,300);
     }
@@ -204,8 +208,23 @@ namespace MWGui
             dropItem();
     }
 
+    void ContainerWindow::onNameFilterChanged(MyGUI::EditBox* _sender)
+    {
+        if (!mSortModel)
+            return;
+
+        mSortModel->setNameFilter(_sender->getCaption());
+        mItemView->update();
+    }
+
     void ContainerWindow::setPtr(const MWWorld::Ptr& container)
     {
+        // The server's reply to every item moved ends up here again for the container that is already open: keep the search then
+        const bool refresh = mModel != nullptr && mPtr == container;
+        const bool searching = refresh && MyGUI::InputManager::getInstance().getKeyFocusWidget() == mFilterEdit;
+        if (!refresh)
+            mFilterEdit->setCaption("");
+
         /*
             Start of tes3mp addition
 
@@ -237,13 +256,18 @@ namespace MWGui
         }
 
         mDisposeCorpseButton->setVisible(loot);
+        // Leave no gap for the button when it isn't shown
+        mDisposeCorpseButton->setUserString("Hidden", loot ? "false" : "true");
+        mButtonBox->setSize(mButtonBox->getSize());
 
         mSortModel = new SortFilterItemModel(mModel);
+        mSortModel->setNameFilter(mFilterEdit->getCaption());
 
         mItemView->setModel (mSortModel);
         mItemView->resetScrollBars();
 
-        MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mCloseButton);
+        if (!searching)
+            MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mCloseButton);
 
         setTitle(container.getClass().getName(container));
     }

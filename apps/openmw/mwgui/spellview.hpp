@@ -68,10 +68,14 @@ namespace MWGui
             /// the widget on the left side of the row (if there is one)
             MyGUI::Widget* mRightWidget;
 
+            /// icon of the first effect in front of the name (if there is one)
+            MyGUI::Widget* mIconWidget;
+
             /// index to item in mModel that row is showing information for
             SpellModel::ModelIndex mSpellIndex;
 
-            LineInfo(MyGUI::Widget* leftWidget, MyGUI::Widget* rightWidget, SpellModel::ModelIndex spellIndex);
+            LineInfo(MyGUI::Widget* leftWidget, MyGUI::Widget* rightWidget, SpellModel::ModelIndex spellIndex,
+                MyGUI::Widget* iconWidget = nullptr);
         };
 
         /// magic number indicating LineInfo does not correspond to an item in mModel
@@ -84,6 +88,7 @@ namespace MWGui
 
         void layoutWidgets();
         void addGroup(const std::string& label1, const std::string& label2);
+        MyGUI::Widget* createIcon(const std::string& icon);
         void adjustSpellWidget(const Spell& spell, SpellModel::ModelIndex index, MyGUI::Widget* widget);
 
         void onSpellSelected(MyGUI::Widget* _sender);
