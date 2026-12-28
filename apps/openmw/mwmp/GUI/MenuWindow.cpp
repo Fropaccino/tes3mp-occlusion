@@ -49,6 +49,8 @@ namespace
     const int sRowIconSize = 32;
     const int sRightWidth = 104;
     const int sRowBarHeight = 10;
+    const int sActionSize = 20;
+    const int sActionSpacing = 10;
     const size_t sWrapFrom = 36;        // shorter texts always fit on one line
     const size_t sRowsForSearch = 12;   // fewer rows than this don't need a search box
     const int sPageRows = 8;
@@ -82,6 +84,12 @@ namespace
         widget->setVisible(!icon.empty());
         if (!icon.empty())
             widget->setImageTexture(MWBase::Environment::get().getWindowManager()->correctIconPath(icon));
+    }
+
+    /// The room that the small buttons of a row take
+    int getActionsWidth(const mwmp::MenuContents::Row& row)
+    {
+        return static_cast<int>(row.mActions.size()) * (sActionSize + sActionSpacing);
     }
 
     void setProgress(MyGUI::ProgressBar* bar, int percent)
@@ -365,7 +373,7 @@ void mwmp::MenuWindow::measureRows()
     {
         const int left = row.mIcon.empty() ? sRowSidePadding : 2 * sRowSidePadding + sRowIconSize;
         const int right = row.mRight.empty() && row.mProgress < 0 ? sRowSidePadding : sRightWidth + 2 * sRowSidePadding;
-        const int textWidth = width - left - right;
+        const int textWidth = width - left - right - getActionsWidth(row);
         if (row.mName.size() > sWrapFrom)
             row.mName = wrapText(mNothingFound, row.mName, textWidth);
         if (row.mDescription.size() > sWrapFrom)
@@ -489,7 +497,8 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
 
     const bool hasRight = !row.mRight.empty() || row.mProgress >= 0;
     const int left = row.mIcon.empty() ? sRowSidePadding : 2 * sRowSidePadding + sRowIconSize;
-    const int textWidth = width - left - (hasRight ? sRightWidth + 2 * sRowSidePadding : sRowSidePadding);
+    const int textWidth = width - left - (hasRight ? sRightWidth + 2 * sRowSidePadding : sRowSidePadding)
+        - getActionsWidth(row);
     const int descriptionHeight = countLines(row.mDescription) * sLineHeight;
     const int textTop = (layout.mHeight - layout.mNameHeight - descriptionHeight) / 2;
 
@@ -503,13 +512,47 @@ void mwmp::MenuWindow::drawRow(RowWidgets& widgets, const ShownRow& shown)
 
     const int rightHeight = (row.mRight.empty() ? 0 : sLineHeight) + (row.mProgress < 0 ? 0 : sRowBarHeight);
     const int rightTop = (layout.mHeight - rightHeight) / 2;
-    const int rightLeft = width - sRightWidth - sRowSidePadding;
+    const int rightLeft = width - sRightWidth - sRowSidePadding - getActionsWidth(row);
     widgets.mRight->setVisible(!row.mRight.empty());
     widgets.mRight->setCaption(row.mRight);
     widgets.mRight->setCoord(rightLeft, rightTop, sRightWidth, sLineHeight);
     widgets.mRight->setTextColour(isDim ? sDimColour : sDescriptionColour);
     setProgress(widgets.mProgress, row.mProgress);
     widgets.mProgress->setCoord(rightLeft, rightTop + rightHeight - sRowBarHeight, sRightWidth, sRowBarHeight);
+    drawActions(widgets, row, number, layout.mHeight);
+}
+
+void mwmp::MenuWindow::drawActions(RowWidgets& widgets, const MenuContents::Row& row, int number, int height)
+{
+    while (widgets.mActions.size() < row.mActions.size())
+    {
+        MyGUI::ImageBox* image = widgets.mRoot->createWidget<MyGUI::ImageBox>("ImageBox", MyGUI::IntCoord(), MyGUI::Align::Default);
+        image->setNeedMouseFocus(true);
+        image->setColour(sNormalColour);
+        image->setUserString("ToolTipType", "Layout");
+        image->setUserString("ToolTipLayout", "TextToolTipOneLine");
+        image->eventMouseButtonClick += MyGUI::newDelegate(this, &MenuWindow::onActionClicked);
+        image->eventMouseSetFocus += MyGUI::newDelegate(this, &MenuWindow::onActionFocus);
+        image->eventMouseLostFocus += MyGUI::newDelegate(this, &MenuWindow::onActionLostFocus);
+        image->eventMouseWheel += MyGUI::newDelegate(this, &MenuWindow::onMouseWheel);
+        widgets.mActions.push_back(image);
+    }
+
+    int left = mRowView->getWidth() - getActionsWidth(row);
+    for (size_t i = 0; i < widgets.mActions.size(); ++i)
+    {
+        MyGUI::ImageBox* image = widgets.mActions[i];
+        image->setVisible(i < row.mActions.size());
+        if (i >= row.mActions.size())
+            continue;
+        const MenuContents::Action& action = row.mActions[i];
+        image->setUserData(number);
+        image->setUserString("Answer", action.mAnswer);
+        image->setUserString("Caption_TextOneLine", action.mToolTip);
+        image->setImageTexture(action.mIcon);
+        image->setCoord(left, (height - sActionSize) / 2, sActionSize, sActionSize);
+        left += sActionSize + sActionSpacing;
+    }
 }
 
 bool mwmp::MenuWindow::canPick(size_t shownRow) const
@@ -617,6 +660,24 @@ void mwmp::MenuWindow::onRowClicked(MyGUI::Widget* sender)
         return;
     MWBase::Environment::get().getWindowManager()->playSound("Menu Click");
     answer(mContents->mRows[mShownRows[row].mIndex].mAnswer);
+}
+
+void mwmp::MenuWindow::onActionFocus(MyGUI::Widget* sender, MyGUI::Widget* previous)
+{
+    sender->setColour(MyGUI::Colour::White);
+    onRowFocus(sender, previous);
+}
+
+void mwmp::MenuWindow::onActionLostFocus(MyGUI::Widget* sender, MyGUI::Widget* /*next*/)
+{
+    sender->setColour(sNormalColour);
+}
+
+void mwmp::MenuWindow::onActionClicked(MyGUI::Widget* sender)
+{
+    MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mSearch);
+    MWBase::Environment::get().getWindowManager()->playSound("Menu Click");
+    answer(sender->getUserString("Answer"));
 }
 
 void mwmp::MenuWindow::onSectionClicked(MyGUI::Widget* sender)

@@ -42,6 +42,7 @@ namespace mwmp
             MyGUI::TextBox* mDescription;
             MyGUI::TextBox* mRight;
             MyGUI::ProgressBar* mProgress;
+            std::vector<MyGUI::ImageBox*> mActions;
         };
 
         struct RowLayout
@@ -67,6 +68,7 @@ namespace mwmp
         /// Fills the widgets for the rows that are in view
         void drawRows();
         void drawRow(RowWidgets& widgets, const ShownRow& shown);
+        void drawActions(RowWidgets& widgets, const MenuContents::Row& row, int number, int height);
         RowWidgets createRow(MyGUI::Widget* parent);
         void drawSections();
 
@@ -87,6 +89,9 @@ namespace mwmp
         void onMouseWheel(MyGUI::Widget* sender, int distance);
         void onRowFocus(MyGUI::Widget* sender, MyGUI::Widget* previous);
         void onRowClicked(MyGUI::Widget* sender);
+        void onActionFocus(MyGUI::Widget* sender, MyGUI::Widget* previous);
+        void onActionLostFocus(MyGUI::Widget* sender, MyGUI::Widget* next);
+        void onActionClicked(MyGUI::Widget* sender);
         void onSectionClicked(MyGUI::Widget* sender);
         void onButtonClicked(MyGUI::Widget* sender);
 

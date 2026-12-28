@@ -20,6 +20,7 @@ namespace
     const std::string sGameDataPrefix = "mt_list:";
     const std::string sItemIconPrefix = "item:";
     const std::string sSpellIconPrefix = "spell:";
+    const std::string sActionIconFolder = "mt/menu/";
     const std::string sQuestIcon = "m\\tx_book_02.dds";
 
     bool isColorCode(const std::string& text, size_t position)
@@ -166,7 +167,7 @@ void mwmp::MenuContents::readHeader(const std::string& label)
 void mwmp::MenuContents::readRow(const std::string& line, const std::string& answer)
 {
     std::vector<std::string> fields = split(line, '\t');
-    fields.resize(6);
+    fields.resize(7);
     const std::string& kind = fields[0];
     if (kind == "s")
         mSections.push_back({ readIcon(fields[1]), fields[2], fields[4] });
@@ -183,6 +184,15 @@ void mwmp::MenuContents::readRow(const std::string& line, const std::string& ans
         row.mRight = fields[4];
         row.mProgress = toPercent(fields[5]);
         row.mAnswer = answer;
+        if (!fields[6].empty())
+        {
+            for (const std::string& action : split(fields[6], '|'))
+            {
+                std::vector<std::string> parts = split(action, ',');
+                parts.resize(3);
+                row.mActions.push_back({ sActionIconFolder + parts[0] + ".png", answer + ":" + parts[1], parts[2] });
+            }
+        }
         addRow(row);
     }
 }
