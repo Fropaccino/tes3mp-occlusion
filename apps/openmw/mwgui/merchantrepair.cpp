@@ -38,8 +38,10 @@ MerchantRepair::MerchantRepair()
     getWidget(mList, "RepairView");
     getWidget(mOkButton, "OkButton");
     getWidget(mGoldLabel, "PlayerGold");
+    getWidget(mRepairAllButton, "RepairAllButton");
 
     mOkButton->eventMouseButtonClick += MyGUI::newDelegate(this, &MerchantRepair::onOkButtonClick);
+    mRepairAllButton->eventMouseButtonClick += MyGUI::newDelegate(this, &MerchantRepair::onRepairAllButtonClick);
 }
 
 void MerchantRepair::setPtr(const MWWorld::Ptr &actor)
@@ -51,6 +53,7 @@ void MerchantRepair::setPtr(const MWWorld::Ptr &actor)
 
     int lineHeight = MWBase::Environment::get().getWindowManager()->getFontHeight() + 2;
     int currentY = 0;
+    int totalPrice = 0;
 
     MWWorld::Ptr player = MWMechanics::getPlayer();
     int playerGold = player.getClass().getContainerStore(player).count(MWWorld::ContainerStore::sGoldId);
@@ -94,6 +97,7 @@ void MerchantRepair::setPtr(const MWWorld::Ptr &actor)
                 );
 
             currentY += lineHeight;
+            totalPrice += price;
 
             button->setUserString("Price", MyGUI::utility::toString(price));
             button->setUserData(MWWorld::Ptr(*iter));
@@ -104,6 +108,14 @@ void MerchantRepair::setPtr(const MWWorld::Ptr &actor)
             button->eventMouseButtonClick += MyGUI::newDelegate(this, &MerchantRepair::onRepairButtonClick);
         }
     }
+
+    const std::string repairAll = totalPrice > 0 ? "Repair All - " + MyGUI::utility::toString(totalPrice)
+        + MWBase::Environment::get().getWorld()->getStore().get<ESM::GameSetting>().find("sgp")->mValue.getString()
+        : "Repair All";
+    mRepairAllButton->setCaption(repairAll);
+    mRepairAllButton->setUserString("Price", MyGUI::utility::toString(totalPrice));
+    mRepairAllButton->setEnabled(totalPrice > 0 && totalPrice <= playerGold);
+
     // Canvas size must be expressed with VScroll disabled, otherwise MyGUI would expand the scroll area when the scrollbar is hidden
     mList->setVisibleVScroll(false);
     mList->setCanvasSize (MyGUI::IntSize(mList->getWidth(), std::max(mList->getHeight(), currentY)));
@@ -130,17 +142,35 @@ void MerchantRepair::onOpen()
 
 void MerchantRepair::onRepairButtonClick(MyGUI::Widget *sender)
 {
+    repair({ *sender->getUserData<MWWorld::Ptr>() }, MyGUI::utility::parseInt(sender->getUserString("Price")));
+}
+
+void MerchantRepair::onRepairAllButtonClick(MyGUI::Widget *sender)
+{
+    std::vector<MWWorld::Ptr> items;
+    for (size_t i = 0; i < mList->getChildCount(); ++i)
+    {
+        if (const MWWorld::Ptr* item = mList->getChildAt(i)->getUserData<MWWorld::Ptr>(false))
+            items.push_back(*item);
+    }
+
+    if (!items.empty())
+        repair(items, MyGUI::utility::parseInt(sender->getUserString("Price")));
+}
+
+void MerchantRepair::repair(const std::vector<MWWorld::Ptr>& items, int price)
+{
     MWWorld::Ptr player = MWMechanics::getPlayer();
 
-    int price = MyGUI::utility::parseInt(sender->getUserString("Price"));
     if (price > player.getClass().getContainerStore(player).count(MWWorld::ContainerStore::sGoldId))
         return;
 
-    // repair
-    MWWorld::Ptr item = *sender->getUserData<MWWorld::Ptr>();
-    item.getCellRef().setCharge(item.getClass().getItemMaxHealth(item));
+    for (const MWWorld::Ptr& item : items)
+    {
+        item.getCellRef().setCharge(item.getClass().getItemMaxHealth(item));
 
-    player.getClass().getContainerStore(player).restack(item);
+        player.getClass().getContainerStore(player).restack(item);
+    }
 
     MWBase::Environment::get().getWindowManager()->playSound("Repair");
 

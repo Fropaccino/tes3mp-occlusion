@@ -106,11 +106,13 @@ namespace MWGui
 
             Spell newSpell;
             newSpell.mName = spell->mName;
+            // For a spell with several effects this is the school that decides the chance to cast it
+            const float successChance = MWMechanics::getSpellSuccessChance(spell, mActor, &newSpell.mSchool);
             if (spell->mData.mType == ESM::Spell::ST_Spell)
             {
                 newSpell.mType = Spell::Type_Spell;
                 std::string cost = std::to_string(spell->mData.mCost);
-                std::string chance = std::to_string(int(MWMechanics::getSpellSuccessChance(spell, mActor)));
+                std::string chance = std::to_string(int(successChance));
                 newSpell.mCostColumn = cost + "/" + chance;
             }
             else
@@ -153,6 +155,12 @@ namespace MWGui
             newSpell.mCount = item.getRefData().getCount();
             newSpell.mType = Spell::Type_EnchantedItem;
             newSpell.mSelected = invStore.getSelectedEnchantItem() == it;
+            if (!enchant->mEffects.mList.empty())
+            {
+                const ESM::MagicEffect* effect = esmStore.get<ESM::MagicEffect>().search(enchant->mEffects.mList.front().mEffectID);
+                if (effect)
+                    newSpell.mSchool = effect->mData.mSchool;
+            }
 
             // FIXME: move to mwmechanics
             if (enchant->mData.mType == ESM::Enchantment::CastOnce)

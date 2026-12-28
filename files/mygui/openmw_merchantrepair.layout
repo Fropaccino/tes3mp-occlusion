@@ -19,12 +19,15 @@
             </Widget>
         </Widget>
 
-        <Widget type="TextBox" skin="SandText" position="10 208 300 24" name="PlayerGold" align="Right Top">
+        <Widget type="TextBox" skin="SandText" position="10 208 150 24" name="PlayerGold" align="Right Top">
             <Property key="TextAlign" value="Left"/>
         </Widget>
-        <Widget type="AutoSizedButton" skin="MW_Button" position="343 209 56 24" name="OkButton" align="Right Top">
-            <Property key="ExpandDirection" value="Left"/>
-            <Property key="Caption" value="#{sOK}"/>
+        <Widget type="HBox" position="160 207 239 28" align="Right Top">
+            <Widget type="Spacer"/>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="RepairAllButton"/>
+            <Widget type="AutoSizedButton" skin="MW_Button" name="OkButton">
+                <Property key="Caption" value="#{sOK}"/>
+            </Widget>
         </Widget>
 
     </Widget>

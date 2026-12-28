@@ -9,8 +9,12 @@
         <Widget type="ItemView" skin="MW_ItemView" position="5 5 575 225" name="ItemView" align="Left Top Stretch">
         </Widget>
 
-        <Widget type="HBox" position="0 235 580 28" align="Right Bottom">
-            <Widget type="Spacer"/>
+        <Widget type="HBox" position="5 235 575 28" align="HStretch Bottom">
+            <!-- Search box-->
+            <Widget type="EditBox" skin="MW_TextBoxEditWithBorder" position="0 0 0 23" name="FilterEdit">
+                <UserString key="HStretch" value="true"/>
+                <UserString key="AcceptTab" value="true"/>
+            </Widget>
             <Widget type="AutoSizedButton" skin="MW_Button" name="DisposeCorpseButton" align="Right Bottom">
                 <Property key="Caption" value="#{sDisposeofCorpse}"/>
                 <Property key="Visible" value="false"/>

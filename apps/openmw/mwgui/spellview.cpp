@@ -8,16 +8,28 @@
 #include <components/widgets/sharedstatebutton.hpp>
 #include <components/widgets/box.hpp>
 
+#include "../mwbase/environment.hpp"
+#include "../mwbase/windowmanager.hpp"
+
+#include "../mwmechanics/spellutil.hpp"
+
 #include "tooltips.hpp"
 
 namespace MWGui
 {
 
+    namespace
+    {
+        const int sIconSize = 16;
+    }
+
     const char* SpellView::sSpellModelIndex = "SpellModelIndex";
 
-    SpellView::LineInfo::LineInfo(MyGUI::Widget* leftWidget, MyGUI::Widget* rightWidget, SpellModel::ModelIndex spellIndex)
+    SpellView::LineInfo::LineInfo(MyGUI::Widget* leftWidget, MyGUI::Widget* rightWidget, SpellModel::ModelIndex spellIndex,
+        MyGUI::Widget* iconWidget)
         : mLeftWidget(leftWidget)
         , mRightWidget(rightWidget)
+        , mIconWidget(iconWidget)
         , mSpellIndex(spellIndex)
     {
 
@@ -128,15 +140,28 @@ namespace MWGui
                 group.push_back(costChance);
                 Gui::SharedStateButton::createButtonGroup(group);
 
-                mLines.emplace_back(t, costChance, i);
+                mLines.emplace_back(t, costChance, i, createSchoolIcon(spell.mSchool));
             }
             else
-                mLines.emplace_back(t, (MyGUI::Widget*)nullptr, i);
+                mLines.emplace_back(t, (MyGUI::Widget*)nullptr, i, createSchoolIcon(spell.mSchool));
 
             t->setStateSelected(spell.mSelected);
         }
 
         layoutWidgets();
+    }
+
+    MyGUI::Widget* SpellView::createSchoolIcon(int school)
+    {
+        if (school < 0 || school > 5)
+            return nullptr;
+
+        const std::string icon = "icons\\k\\" + ESM::Skill::sIconNames[MWMechanics::spellSchoolToSkill(school)];
+        MyGUI::ImageBox* image = mScrollView->createWidget<MyGUI::ImageBox>("ImageBox",
+            MyGUI::IntCoord(0, 0, sIconSize, sIconSize), MyGUI::Align::Left | MyGUI::Align::Top);
+        image->setImageTexture(MWBase::Environment::get().getWindowManager()->correctIconPath(icon));
+        image->setNeedMouseFocus(false); // the row below it takes the clicks
+        return image;
     }
 
     void SpellView::incrementalUpdate()
@@ -210,13 +235,16 @@ namespace MWGui
         for (LineInfo& line : mLines)
         {
             int lineHeight = line.mLeftWidget->getHeight();
-            line.mLeftWidget->setCoord(4, height, width - 8, lineHeight);
+            const int indent = line.mIconWidget ? sIconSize + 4 : 0;
+            line.mLeftWidget->setCoord(4 + indent, height, width - 8 - indent, lineHeight);
+            if (line.mIconWidget)
+                line.mIconWidget->setCoord(4, height + (lineHeight - sIconSize) / 2, sIconSize, sIconSize);
             if (line.mRightWidget)
             {
                 line.mRightWidget->setCoord(4, height, width - 8, lineHeight);
                 MyGUI::TextBox* second = line.mRightWidget->castType<MyGUI::TextBox>(false);
                 if (second)
-                    line.mLeftWidget->setSize(width - 8 - second->getTextSize().width, lineHeight);
+                    line.mLeftWidget->setSize(width - 8 - indent - second->getTextSize().width, lineHeight);
             }
 
             height += lineHeight;
