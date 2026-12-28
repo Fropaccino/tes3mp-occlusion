@@ -16,6 +16,7 @@
 #include "../mwmp/ObjectList.hpp"
 #include "../mwmp/CellController.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
+#include "../mwmp/GUIController.hpp"
 /*
     End of tes3mp addition
 */
@@ -583,9 +584,11 @@ namespace MWMechanics
                 /*
                     Start of tes3mp addition
 
-                    Send a PlayerMiscellaneous packet with the player's new mark location
+                    Send a PlayerMiscellaneous packet with the player's new mark location, unless
+                    teleporting is disabled and nothing has been marked
                 */
-                mwmp::Main::get().getLocalPlayer()->sendMarkLocation(*target.getCell()->getCell(), target.getRefData().getPosition());
+                if (teleportingEnabled)
+                    mwmp::Main::get().getLocalPlayer()->sendMarkLocation(*target.getCell()->getCell(), target.getRefData().getPosition());
                 /*
                     End of tes3mp addition
                 */
@@ -600,6 +603,25 @@ namespace MWMechanics
                         MWBase::Environment::get().getWindowManager()->messageBox("#{sTeleportDisabled}");
                     return true;
                 }
+
+                /*
+                    Start of tes3mp addition
+
+                    A player with several marks is asked by the server which one to go to, and is
+                    then moved by the server
+                */
+                const ESM::Miscellaneous* recallMenu = MWBase::Environment::get().getWorld()->getStore()
+                    .get<ESM::Miscellaneous>().search("mt_recall_menu");
+                if (recallMenu && recallMenu->mData.mValue > 0)
+                {
+                    const int recallGuiId = 77740;
+                    mwmp::Main::get().getGUIController()->sendGuiAnswer(recallGuiId, "recall");
+                    anim->removeEffect(effectId);
+                    return true;
+                }
+                /*
+                    End of tes3mp addition
+                */
 
                 MWWorld::CellStore* markedCell = nullptr;
                 ESM::Position markedPosition;
