@@ -36,7 +36,7 @@ namespace
     // 3 = also build 14: spell effects of party members, our own emotes, trading and inspecting players,
     // 4 = also inspecting yourself, 5 = also the wheel with two rings and pictures,
     // 6 = also our own name above our head in third person, 7 = also the quest menu
-    const std::string sFeatures = "7";
+    const std::string sFeatures = "8";
     const std::string sIconFolder = "mt/emotes/";
     const std::array<int, 2> sMaxSlots{{12, 24}};
     const float sCheckInterval = 0.5f;
