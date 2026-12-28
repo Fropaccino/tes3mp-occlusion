@@ -6,9 +6,9 @@ This client build skips drawing buildings, objects and terrain that are hidden b
 
 **New in build 25:**
 - Mark can remember up to 4 places: 2 from Mysticism 50, 3 from 75, 4 at 100. Recall then asks where to go.
-- Fixed a crash when you put on or carry some items, like the Stone of Septimia.
+- Fixed a crash with some items, like the Stone of Septimia.
 
-**From builds 14 to 24:** no name box when you join, a red crosshair on things you don't own, a quest menu (**L**), an emote wheel (hold **B**), no friendly fire in parties, trading and Inspect.
+**From builds 14 to 24:** no name box when you join, a red crosshair on things you don't own, a quest menu (**L**), an emote wheel (hold **B**), no friendly fire in parties, trading.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
