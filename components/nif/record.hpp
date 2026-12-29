@@ -124,7 +124,9 @@ enum RecordType
   RC_BSLODTriShape,
   RC_BSShaderProperty,
   RC_BSShaderPPLightingProperty,
-  RC_BSShaderNoLightingProperty
+  RC_BSShaderNoLightingProperty,
+  RC_NiSortAdjustNode,
+  RC_NiAccumulator
 };
 
 /// Base class for all records

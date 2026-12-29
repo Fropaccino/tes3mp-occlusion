@@ -39,6 +39,9 @@ static std::map<std::string,RecordFactoryEntry> makeFactory()
     factory["NiNode"]                       = {&construct <NiNode>                      , RC_NiNode                     };
     factory["NiSwitchNode"]                 = {&construct <NiSwitchNode>                , RC_NiSwitchNode               };
     factory["NiLODNode"]                    = {&construct <NiLODNode>                   , RC_NiLODNode                  };
+    factory["NiSortAdjustNode"]             = {&construct <NiSortAdjustNode>            , RC_NiSortAdjustNode           };
+    factory["NiAlphaAccumulator"]           = {&construct <NiAccumulator>               , RC_NiAccumulator              };
+    factory["NiClusterAccumulator"]         = {&construct <NiAccumulator>               , RC_NiAccumulator              };
     factory["AvoidNode"]                    = {&construct <NiNode>                      , RC_AvoidNode                  };
     factory["NiCollisionSwitch"]            = {&construct <NiNode>                      , RC_NiCollisionSwitch          };
     factory["NiBSParticleNode"]             = {&construct <NiNode>                      , RC_NiBSParticleNode           };

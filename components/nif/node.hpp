@@ -389,6 +389,26 @@ struct NiSwitchNode : public NiNode
     }
 };
 
+/// Changes how the nodes below it are sorted when they are drawn. A few Project Cyrodiil models have one
+/// (the Oathbound soldiers, their shield, the Welkynd Spirits). Only read, so that they aren't refused;
+/// they are drawn like the children of any other node.
+struct NiSortAdjustNode : public NiNode
+{
+    void read(NIFStream *nif) override
+    {
+        NiNode::read(nif);
+        nif->getInt(); // sorting mode
+        if (nif->getVersion() <= NIFStream::generateVersion(20,0,0,3))
+            nif->getInt(); // index of the accumulator
+    }
+};
+
+/// Belongs to a NiSortAdjustNode and holds nothing itself
+struct NiAccumulator : public Record
+{
+    void read(NIFStream *nif) override {}
+};
+
 struct NiLODNode : public NiSwitchNode
 {
     osg::Vec3f lodCenter;

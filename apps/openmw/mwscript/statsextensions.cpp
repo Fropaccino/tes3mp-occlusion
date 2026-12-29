@@ -1029,6 +1029,13 @@ namespace MWScript
                     ::Misc::StringUtils::lowerCaseInPlace(race);
                     runtime.pop();
 
+                    // Creatures have no race. Four talking ones in Anvil have a script that asks, and it stopped there
+                    if (!ptr.getClass().isNpc())
+                    {
+                        runtime.push(0);
+                        return;
+                    }
+
                     std::string npcRace = ptr.get<ESM::NPC>()->mBase->mRace;
                     ::Misc::StringUtils::lowerCaseInPlace(npcRace);
 
