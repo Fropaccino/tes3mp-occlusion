@@ -117,14 +117,23 @@ bool MWMechanics::NpcStats::getExpelled(const std::string& factionID) const
     return mExpelled.find(Misc::StringUtils::lowerCase(factionID)) != mExpelled.end();
 }
 
-void MWMechanics::NpcStats::expell(const std::string& factionID)
+/*
+    Start of tes3mp change (minor)
+
+    Make it possible to restore an earlier expulsion without telling the player about it again
+*/
+void MWMechanics::NpcStats::expell(const std::string& factionID, bool showMessage)
+/*
+    End of tes3mp change (minor)
+*/
 {
     std::string lower = Misc::StringUtils::lowerCase(factionID);
     if (mExpelled.find(lower) == mExpelled.end())
     {
         std::string message = "#{sExpelledMessage}";
         message += MWBase::Environment::get().getWorld()->getStore().get<ESM::Faction>().find(factionID)->mName;
-        MWBase::Environment::get().getWindowManager()->messageBox(message);
+        if (showMessage)
+            MWBase::Environment::get().getWindowManager()->messageBox(message);
         mExpelled.insert(lower);
     }
 }

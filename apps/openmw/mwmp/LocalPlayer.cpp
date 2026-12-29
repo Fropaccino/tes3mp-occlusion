@@ -53,6 +53,7 @@ LocalPlayer::LocalPlayer()
 {
     deathTime = time(0);
     receivedCharacter = false;
+    receivedCharacterTime = 0;
     lastSentPosition = ESM::Position{{0, 0, 0}, {0, 0, 0}};
     positionTime = frameTime = 0;
 
@@ -1012,6 +1013,9 @@ void LocalPlayer::updateInventoryWindow()
 
 void LocalPlayer::setCharacter()
 {
+    if (!receivedCharacter)
+        receivedCharacterTime = time(0);
+
     receivedCharacter = true;
 
     MWBase::World *world = MWBase::Environment::get().getWorld();
@@ -1472,8 +1476,9 @@ void LocalPlayer::setFactions()
             // adjust the NpcStats accordingly
             if (faction.isExpelled != ptrNpcStats.getExpelled(faction.factionId))
             {
+                // An expulsion that comes with the rest of a saved character at login is old news
                 if (faction.isExpelled)
-                    ptrNpcStats.expell(faction.factionId);
+                    ptrNpcStats.expell(faction.factionId, time(0) - receivedCharacterTime > 20);
                 else
                     ptrNpcStats.clearExpelled(faction.factionId);
             }

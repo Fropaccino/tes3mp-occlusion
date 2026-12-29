@@ -93,7 +93,15 @@ namespace MWMechanics
 
             const std::set<std::string>& getExpelled() const { return mExpelled; }
             bool getExpelled(const std::string& factionID) const;
-            void expell(const std::string& factionID);
+            /*
+                Start of tes3mp change (minor)
+
+                Make it possible to restore an earlier expulsion without telling the player about it again
+            */
+            void expell(const std::string& factionID, bool showMessage = true);
+            /*
+                End of tes3mp change (minor)
+            */
             void clearExpelled(const std::string& factionID);
 
             bool isInFaction (const std::string& faction) const;

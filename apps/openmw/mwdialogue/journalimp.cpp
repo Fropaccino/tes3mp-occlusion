@@ -135,6 +135,17 @@ namespace MWDialogue
         End of tes3mp change (major)
     */
     {
+        /*
+            Start of tes3mp addition
+
+            Entries that come with their own date are the ones the server has saved for this character and sends at
+            every login, so they are no news
+        */
+        const bool isSavedEntry = daysPassed != -1 && month != -1 && day != -1;
+        /*
+            End of tes3mp addition
+        */
+
         // bail out if we already have heard this...
         std::string infoId = JournalEntry::idFromIndex (id, index);
         for (TEntryIter i = mJournal.begin (); i != mJournal.end (); ++i)
@@ -143,7 +154,8 @@ namespace MWDialogue
                 if (getJournalIndex(id) < index)
                 {
                     setJournalIndex(id, index);
-                    showJournalUpdate(getQuest(id).getName());
+                    if (!isSavedEntry)
+                        showJournalUpdate(getQuest(id).getName());
                 }
                 return;
             }
@@ -172,7 +184,8 @@ namespace MWDialogue
         if (!entry.getText().empty())
         {
             mJournal.push_back (entry);
-            showJournalUpdate(quest.getName());
+            if (!isSavedEntry)
+                showJournalUpdate(quest.getName());
         }
     }
 

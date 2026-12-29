@@ -19,6 +19,7 @@ namespace mwmp
 
         time_t deathTime;
         bool receivedCharacter;
+        time_t receivedCharacterTime; // when the saved character came in at login, 0 before that
 
         bool isUsingBed;
         bool avoidSendingInventoryPackets;
