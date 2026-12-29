@@ -1,0 +1,43 @@
+name: Publish tested build 29
+
+# One time: releases the zip of the tested "Test build" run as a draft of build-29, without building again
+on:
+  push:
+    branches: ['publish-build29']
+    paths: ['.github/workflows/publish-build29.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: "52504529341"
+      TARGET: "64070dc7ede75da90dbb258a21136737e8835482"
+      EXE_SHA256: "2a5049e58c7d5b82a0b7b8a295197aa3eafc403d4723585339af5efceefddc30"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 64070dc7ede75da90dbb258a21136737e8835482
+      - run: |
+          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
+          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
+          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
+          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
+          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
+          cat > notes.md <<'N'
+          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
+
+          Changes since build 28:
+          - Every game gets its own network id: some logins hung or failed before.
+          - Running quest scripts go on after a login.
+          - Models that could not be read (four Skyrim windmills, Oathbound soldiers).
+          - Conversations end when the server moves the player, and other fixes.
+
+          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
+          N
+          gh release create build-29 --draft TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 29)" --notes-file notes.md
