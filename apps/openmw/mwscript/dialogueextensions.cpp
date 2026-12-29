@@ -59,9 +59,12 @@ namespace MWScript
                             Start of tes3mp addition
 
                             Send an ID_PLAYER_JOURNAL packet every time a new journal entry is added
-                            through a script
+                            through a script, and also when an entry they already have moves the quest on
+                            again (after the staff or a script set the quest back): the server has to know
+                            about that too
                         */
-                        if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && !MWBase::Environment::get().getJournal()->hasEntry(quest, index))
+                        if (mwmp::Main::get().getLocalPlayer()->isLoggedIn() && (!MWBase::Environment::get().getJournal()->hasEntry(quest, index)
+                            || MWBase::Environment::get().getJournal()->getJournalIndex(quest) < index))
                             mwmp::Main::get().getLocalPlayer()->sendJournalEntry(quest, index, ptr);
                         /*
                             End of tes3mp addition

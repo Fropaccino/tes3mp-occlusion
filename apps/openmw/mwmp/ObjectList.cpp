@@ -942,7 +942,11 @@ void ObjectList::setDoorDestinations(MWWorld::CellStore* cellStore)
 
             if (baseObject.teleportState)
             {
-                ptrFound.getCellRef().setDoorDest(baseObject.destinationPosition);
+                // The packet has no Y rotation, so it would be whatever was in memory: a tilted player whose
+                // sounds no longer come from the right side
+                ESM::Position destination = baseObject.destinationPosition;
+                destination.rot[1] = 0;
+                ptrFound.getCellRef().setDoorDest(destination);
 
                 if (baseObject.destinationCell.isExterior())
                     ptrFound.getCellRef().setDestCell("");
