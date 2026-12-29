@@ -237,7 +237,12 @@ void mwmp::InspectWindow::updateBars(const MWWorld::Ptr& ptr)
     for (int i = 0; i < 3; ++i)
     {
         const MWMechanics::DynamicStat<float>& stat = stats.getDynamic(i);
-        mBars[i]->setValue(static_cast<int>(std::ceil(stat.getCurrent())), static_cast<int>(stat.getModified()));
+        const int most = static_cast<int>(stat.getModified());
+        int current = static_cast<int>(std::ceil(stat.getCurrent()));
+        // Rounded up so that someone with a bit of health left doesn't show 0, but a full bar isn't 144 of 143
+        if (stat.getCurrent() <= stat.getModified())
+            current = std::min(current, most);
+        mBars[i]->setValue(current, most);
     }
 }
 

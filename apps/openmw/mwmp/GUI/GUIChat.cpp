@@ -212,7 +212,7 @@ namespace mwmp
     {
         if (mCommandHistory.empty()) return;
 
-        // Traverse history with up and down arrows
+        // Traverse history with up and down arrows. As plain text, because a # would start a colour in a caption
         if (key == MyGUI::KeyCode::ArrowUp)
         {
             // If the user was editing a string, store it for later
@@ -222,7 +222,7 @@ namespace mwmp
             if (mCurrent != mCommandHistory.begin())
             {
                 --mCurrent;
-                mCommandLine->setCaption(*mCurrent);
+                mCommandLine->setOnlyText(*mCurrent);
             }
         }
         else if (key == MyGUI::KeyCode::ArrowDown)
@@ -232,10 +232,10 @@ namespace mwmp
                 ++mCurrent;
 
                 if (mCurrent != mCommandHistory.end())
-                    mCommandLine->setCaption(*mCurrent);
+                    mCommandLine->setOnlyText(*mCurrent);
                 else
                     // Restore the edit string
-                    mCommandLine->setCaption(mEditString);
+                    mCommandLine->setOnlyText(mEditString);
             }
         }
 
