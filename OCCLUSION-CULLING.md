@@ -146,6 +146,13 @@ that vanish when they should be visible (false occlusion), especially near
 doors, archways and canton tunnels, and when the camera is inside or right
 against a large building.
 
+## Journal topics after a login (build 30)
+
+Stock TES3MP only saves which topics a player can ask about. What people answered
+was gone after every login, so the journal's Topics page was empty. The client now
+reports the answers to the server and gets them back at the next login
+(`HeardTopics.hpp`, needs `heardTopics.lua` on the server).
+
 ## Licence
 
 Intel Masked Occlusion Culling is Apache-2.0 (`extern/maskedoc/license.txt`),

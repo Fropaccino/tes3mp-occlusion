@@ -14,6 +14,16 @@ namespace MWDialogue
             TQuestContainer mQuests;
             TTopicContainer mTopics;
 
+            /*
+                Start of tes3mp addition
+
+                Goes up whenever an answer is added or removed
+            */
+            unsigned int mTopicRevision = 0;
+            /*
+                End of tes3mp addition
+            */
+
         private:
 
             Quest& getQuest (const std::string& id);
@@ -63,6 +73,18 @@ namespace MWDialogue
             void removeLastAddedTopicResponse (const std::string& topicId, const std::string& actorName) override;
             ///< Removes the last topic response added for the given topicId and actor name.
             /// \note topicId must be lowercase
+
+            /*
+                Start of tes3mp addition
+
+                Put back an answer that this character heard in an earlier session, and make it possible to tell
+                whether the answers in the journal have changed
+            */
+            void restoreTopicResponse(const ESM::JournalEntry& record) override;
+            unsigned int getTopicRevision() const override;
+            /*
+                End of tes3mp addition
+            */
 
             TEntryIter begin() const override;
             ///< Iterator pointing to the begin of the main journal.

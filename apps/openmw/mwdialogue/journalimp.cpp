@@ -203,13 +203,49 @@ namespace MWDialogue
         JournalEntry entry(topicId, infoId, actor);
         entry.mActorName = actor.getClass().getName(actor);
         topic.addEntry (entry);
+
+        /*
+            Start of tes3mp addition
+        */
+        ++mTopicRevision;
+        /*
+            End of tes3mp addition
+        */
     }
+
+    /*
+        Start of tes3mp addition
+
+        Put back an answer that this character heard in an earlier session, and make it possible to tell
+        whether the answers in the journal have changed
+    */
+    void Journal::restoreTopicResponse(const ESM::JournalEntry& record)
+    {
+        getTopic(record.mTopic).addEntry(JournalEntry(record));
+        ++mTopicRevision;
+    }
+
+    unsigned int Journal::getTopicRevision() const
+    {
+        return mTopicRevision;
+    }
+    /*
+        End of tes3mp addition
+    */
 
     void Journal::removeLastAddedTopicResponse(const std::string &topicId, const std::string &actorName)
     {
         Topic& topic = getTopic (topicId);
 
         topic.removeLastAddedResponse(actorName);
+
+        /*
+            Start of tes3mp addition
+        */
+        ++mTopicRevision;
+        /*
+            End of tes3mp addition
+        */
 
         if (topic.begin() == topic.end())
             mTopics.erase(mTopics.find(topicId)); // All responses removed -> remove topic

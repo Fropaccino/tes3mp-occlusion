@@ -37,8 +37,9 @@ namespace
     // 4 = also inspecting yourself, 5 = also the wheel with two rings and pictures,
     // 6 = also our own name above our head in third person, 7 = also the quest menu, 8 = asks where to recall to,
     // 9 = also small buttons on the rows of a menu, 10 = also the emotes by dubiousNPC and a third ring on the wheel,
-    // 11 = also continues global scripts after a login (RunningScripts.hpp)
-    const std::string sFeatures = "11";
+    // 11 = also continues global scripts after a login (RunningScripts.hpp),
+    // 12 = also keeps the journal's topics after a login (HeardTopics.hpp)
+    const std::string sFeatures = "12";
     const std::string sIconFolder = "mt/emotes/";
     const std::array<int, 3> sMaxSlots{{12, 18, 24}};
     const float sCheckInterval = 0.5f;

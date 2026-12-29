@@ -86,6 +86,18 @@ namespace MWBase
             ///< Removes the last topic response added for the given topicId and actor name.
             /// \note topicId must be lowercase
 
+            /*
+                Start of tes3mp addition
+
+                Put back an answer that this character heard in an earlier session, and make it possible to tell
+                whether the answers in the journal have changed
+            */
+            virtual void restoreTopicResponse(const ESM::JournalEntry& record) = 0;
+            virtual unsigned int getTopicRevision() const = 0;
+            /*
+                End of tes3mp addition
+            */
+
             virtual TEntryIter begin() const = 0;
             ///< Iterator pointing to the begin of the main journal.
             ///
