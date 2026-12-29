@@ -44,6 +44,7 @@
 #include "LocalPlayer.hpp"
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
+#include "RunningScripts.hpp"
 
 
 mwmp::GUIController::GUIController(): mInputBox(0)
@@ -72,6 +73,7 @@ void mwmp::GUIController::cleanUp()
     mQuestTracker.reset();
     mQuestWindow.reset();
     mQuestMarks.reset();
+    mRunningScripts.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -163,6 +165,14 @@ void mwmp::GUIController::showMessageBox(const BasePlayer::GUIMessageBox &guiMes
         if (!mPopups)
             mPopups.reset(new Popups);
         mPopups->add(guiMessageBox.label);
+        return;
+    }
+
+    if (guiMessageBox.id == RunningScripts::sMessageId)
+    {
+        if (!mRunningScripts)
+            mRunningScripts.reset(new RunningScripts);
+        mRunningScripts->restore(guiMessageBox.label);
         return;
     }
 
@@ -266,6 +276,8 @@ void mwmp::GUIController::update(float dt)
 {
     if (mChat != nullptr)
         mChat->update(dt);
+    if (mRunningScripts)
+        mRunningScripts->update(dt);
 }
 
 void mwmp::GUIController::updateNameTags(const osg::Camera& camera, float dt)

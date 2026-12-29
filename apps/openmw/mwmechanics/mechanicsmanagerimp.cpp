@@ -2002,6 +2002,17 @@ namespace MWMechanics
                 if (neighbor == actor || !neighbor.getClass().isNpc())
                     continue;
 
+                /*
+                    Start of tes3mp addition
+
+                    Other players are no witnesses, just like with crimes
+                */
+                if (mwmp::PlayerList::isDedicatedPlayer(neighbor))
+                    continue;
+                /*
+                    End of tes3mp addition
+                */
+
                 if (MWBase::Environment::get().getWorld()->getLOS(neighbor, actor) && awarenessCheck(actor, neighbor))
                 {
                     detected = true;

@@ -42,6 +42,7 @@ namespace mwmp
     class QuestMarks;
     class QuestWindow;
     class QuestTracker;
+    class RunningScripts;
     class GUIController
     {
     public:
@@ -137,6 +138,7 @@ namespace mwmp
         std::unique_ptr<QuestMarks> mQuestMarks;
         std::unique_ptr<QuestTracker> mQuestTracker;
         std::unique_ptr<QuestWindow> mQuestWindow;
+        std::unique_ptr<RunningScripts> mRunningScripts;
         osg::Group* mSceneRoot = nullptr;
         int keySay;
         int keyChatMode;

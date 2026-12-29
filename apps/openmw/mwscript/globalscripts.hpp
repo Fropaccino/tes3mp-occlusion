@@ -14,6 +14,17 @@
 
 #include "../mwworld/ptr.hpp"
 
+/*
+    Start of tes3mp addition
+*/
+#include <vector>
+
+#include <components/esm/cellid.hpp>
+#include <components/esm/cellref.hpp>
+/*
+    End of tes3mp addition
+*/
+
 namespace ESM
 {
     class ESMWriter;
@@ -44,6 +55,24 @@ namespace MWScript
         const MWWorld::Ptr* getPtrIfPresent() const; // Returns a Ptr if one has been resolved
 
         MWWorld::Ptr getPtr(); // Resolves mTarget to a Ptr and caches the (potentially empty) result
+
+        /*
+            Start of tes3mp addition
+
+            How to find the target again. Unlike a Ptr this stays valid when the server resets the target's cell, which
+            frees everything in it.
+        */
+        std::string mTargetId; // Empty if there is no target, or none that could be found again
+        ESM::RefNum mTargetRefNum;
+        ESM::CellId mTargetCell;
+        bool mHasTargetCell;
+
+        void setTarget(const MWWorld::Ptr& target);
+
+        void forgetTarget(); // The target is about to be freed, so look for it again when it's needed
+        /*
+            End of tes3mp addition
+        */
     };
 
     class GlobalScripts
@@ -86,6 +115,27 @@ namespace MWScript
 
             void updatePtrs(const MWWorld::Ptr& base, const MWWorld::Ptr& updated);
             ///< Update the Ptrs stored in mTarget. Should be called after the reference has been moved to a new cell.
+
+            /*
+                Start of tes3mp addition
+            */
+            void forgetObjects(const MWWorld::CellStore* cell, const std::vector<MWWorld::Ptr>& movedObjects);
+            ///< Should be called before a cell is freed, with the objects from it that are now in other cells
+
+            std::string describe() const;
+            ///< What the scripts are doing, for the server to keep, because there are no saved games in multiplayer.
+            /// One line per script that is running or has values, with tabs between: its name, 1 if it is running, the id,
+            /// index, content file and cell of its target (the cell is ":x,y" outside), and each variable that isn't 0 as
+            /// name=value.
+
+            std::string describeRunning() const;
+            ///< The names of the scripts that are running
+
+            void restore(const std::string& description);
+            ///< Continue the scripts of a description. Scripts and variables that no longer exist are left out.
+            /*
+                End of tes3mp addition
+            */
     };
 }
 

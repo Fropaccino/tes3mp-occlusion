@@ -1,10 +1,23 @@
 #include "globalscripts.hpp"
 
+/*
+    Start of tes3mp addition
+*/
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <locale>
+#include <sstream>
+/*
+    End of tes3mp addition
+*/
+
 #include <components/debug/debuglog.hpp>
 #include <components/misc/stringops.hpp>
 #include <components/esm/esmwriter.hpp>
 #include <components/esm/globalscript.hpp>
 
+#include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
 
@@ -96,7 +109,10 @@ namespace
 
 namespace MWScript
 {
-    GlobalScriptDesc::GlobalScriptDesc() : mRunning (false) {}
+    GlobalScriptDesc::GlobalScriptDesc() : mRunning (false), mTargetCell(), mHasTargetCell (false)
+    {
+        mTargetRefNum.unset();
+    }
 
     const MWWorld::Ptr* GlobalScriptDesc::getPtrIfPresent() const
     {
@@ -106,9 +122,70 @@ namespace MWScript
     MWWorld::Ptr GlobalScriptDesc::getPtr()
     {
         MWWorld::Ptr ptr = boost::apply_visitor(PtrResolvingVisitor(), mTarget);
+
+        /*
+            Start of tes3mp addition
+
+            So far only the cells that already exist have been searched, and the target's cell may not be one of them,
+            because it hasn't been visited since the login or because the server has reset it
+        */
+        if (ptr.isEmpty() && mHasTargetCell)
+        {
+            try
+            {
+                MWBase::World* world = MWBase::Environment::get().getWorld();
+                MWWorld::CellStore* cellStore = mTargetCell.mPaged ?
+                    world->getExterior(mTargetCell.mIndex.mX, mTargetCell.mIndex.mY) : world->getInterior(mTargetCell.mWorldspace);
+                cellStore->load();
+                ptr = cellStore->searchViaRefNum(mTargetRefNum);
+            }
+            catch (const std::exception& exception)
+            {
+                Log(Debug::Warning) << "Failed to find " << mTargetId << ", the target of a script: " << exception.what();
+            }
+        }
+        /*
+            End of tes3mp addition
+        */
+
         mTarget = ptr;
         return ptr;
     }
+
+    /*
+        Start of tes3mp addition
+
+        How to find the target again
+    */
+    void GlobalScriptDesc::setTarget(const MWWorld::Ptr& target)
+    {
+        mTarget = target;
+        mTargetId.clear();
+        mTargetRefNum.unset();
+        mTargetCell = ESM::CellId();
+        mHasTargetCell = false;
+
+        if (target.isEmpty())
+            return;
+
+        if (target == MWBase::Environment::get().getWorld()->getPlayerPtr())
+            mTargetId = "player";
+        else if (target.isInCell() && target.getCellRef().hasContentFile())
+        {
+            mTargetId = target.getCellRef().getRefId();
+            mTargetRefNum = target.getCellRef().getRefNum();
+            mTargetCell = target.getCell()->getCell()->getCellId();
+            mHasTargetCell = true;
+        }
+    }
+
+    void GlobalScriptDesc::forgetTarget()
+    {
+        mTarget = std::make_pair(mTargetRefNum, mTargetId);
+    }
+    /*
+        End of tes3mp addition
+    */
 
 
     GlobalScripts::GlobalScripts (const MWWorld::ESMStore& store)
@@ -124,11 +201,26 @@ namespace MWScript
             if (const ESM::Script *script = mStore.get<ESM::Script>().search(name))
             {
                 auto desc = std::make_shared<GlobalScriptDesc>();
-                MWWorld::Ptr ptr = target;
-                desc->mTarget = ptr;
+                /*
+                    Start of tes3mp change (minor)
+
+                    Remember how to find the target again
+                */
+                desc->setTarget (target);
+                /*
+                    End of tes3mp change (minor)
+                */
                 desc->mRunning = true;
                 desc->mLocals.configure (*script);
-                mScripts.insert (std::make_pair(name, desc));
+                /*
+                    Start of tes3mp change (minor)
+
+                    Everything else looks for scripts by their name in lower case
+                */
+                mScripts.insert (std::make_pair(::Misc::StringUtils::lowerCase (name), desc));
+                /*
+                    End of tes3mp change (minor)
+                */
             }
             else
             {
@@ -138,8 +230,15 @@ namespace MWScript
         else if (!iter->second->mRunning)
         {
             iter->second->mRunning = true;
-            MWWorld::Ptr ptr = target;
-            iter->second->mTarget = ptr;
+            /*
+                Start of tes3mp change (minor)
+
+                Remember how to find the target again
+            */
+            iter->second->setTarget (target);
+            /*
+                End of tes3mp change (minor)
+            */
         }
     }
 
@@ -333,8 +432,184 @@ namespace MWScript
         MatchPtrVisitor visitor(base);
         for (const auto& script : mScripts)
         {
+            /*
+                Start of tes3mp change (minor)
+
+                Remember how to find the target again
+            */
             if (boost::apply_visitor (visitor, script.second->mTarget))
-                script.second->mTarget = updated;
+                script.second->setTarget (updated);
+            /*
+                End of tes3mp change (minor)
+            */
         }
     }
+
+    /*
+        Start of tes3mp addition
+    */
+    void GlobalScripts::forgetObjects(const MWWorld::CellStore* cell, const std::vector<MWWorld::Ptr>& movedObjects)
+    {
+        for (const auto& script : mScripts)
+        {
+            const MWWorld::Ptr* target = script.second->getPtrIfPresent();
+            if (target == nullptr || target->isEmpty())
+                continue;
+
+            const bool isMovedObject = std::any_of(movedObjects.begin(), movedObjects.end(),
+                [target](const MWWorld::Ptr& object) { return object.getBase() == target->getBase(); });
+            if (target->mCell == cell || isMovedObject)
+                script.second->forgetTarget();
+        }
+    }
+
+    std::string GlobalScripts::describe() const
+    {
+        const std::vector<std::string>& contentFiles = MWBase::Environment::get().getWorld()->getContentFiles();
+        std::string description;
+
+        for (const auto& iter : mScripts)
+        {
+            // Keeps the calendar, which is the server's
+            if (iter.first == "main")
+                continue;
+
+            ESM::Locals locals;
+            iter.second->mLocals.write(locals, iter.first);
+
+            std::ostringstream values;
+            values.imbue(std::locale::classic());
+            values.precision(9);
+            for (const auto& variable : locals.mVariables)
+            {
+                if (variable.second.getType() == ESM::VT_Float)
+                {
+                    const float value = variable.second.getFloat();
+                    if (value != 0 && std::isfinite(value))
+                        values << '\t' << variable.first << '=' << value;
+                }
+                else if (variable.second.getInteger() != 0)
+                    values << '\t' << variable.first << '=' << variable.second.getInteger();
+            }
+
+            // Start scripts are running at every login anyway
+            const bool isStartScript = mStore.get<ESM::StartScript>().search(iter.first) != nullptr;
+            if (values.str().empty() && iter.second->mRunning == isStartScript)
+                continue;
+
+            const GlobalScriptDesc& desc = *iter.second;
+            std::ostringstream target;
+            target.imbue(std::locale::classic());
+            target << desc.mTargetId << '\t';
+            if (desc.mHasTargetCell && desc.mTargetRefNum.mContentFile < static_cast<int>(contentFiles.size()))
+            {
+                // By name, because the order of the content files can change
+                target << desc.mTargetRefNum.mIndex << '\t' << contentFiles[desc.mTargetRefNum.mContentFile] << '\t';
+                if (desc.mTargetCell.mPaged)
+                    target << ':' << desc.mTargetCell.mIndex.mX << ',' << desc.mTargetCell.mIndex.mY;
+                else
+                    target << desc.mTargetCell.mWorldspace;
+            }
+            else
+                target << "\t\t";
+
+            description += iter.first + '\t' + (desc.mRunning ? '1' : '0') + '\t' + target.str() + values.str() + '\n';
+        }
+
+        return description;
+    }
+
+    std::string GlobalScripts::describeRunning() const
+    {
+        std::string names;
+        for (const auto& script : mScripts)
+        {
+            if (script.second->mRunning)
+                names += script.first + '\n';
+        }
+        return names;
+    }
+
+    void GlobalScripts::restore(const std::string& description)
+    {
+        const std::vector<std::string>& contentFiles = MWBase::Environment::get().getWorld()->getContentFiles();
+        std::istringstream stream(description);
+        std::string line;
+
+        while (std::getline(stream, line))
+        {
+            std::vector<std::string> fields;
+            std::istringstream lineStream(line);
+            for (std::string field; std::getline(lineStream, field, '\t');)
+                fields.push_back(field);
+            if (fields.size() < 2)
+                continue;
+            fields.resize(std::max<std::size_t>(fields.size(), 6));
+
+            const std::string name = ::Misc::StringUtils::lowerCase(fields[0]);
+            const ESM::Script* record = mStore.get<ESM::Script>().search(name);
+            if (record == nullptr)
+                continue;
+
+            try
+            {
+                auto desc = std::make_shared<GlobalScriptDesc>();
+                desc->mRunning = fields[1] == "1";
+                desc->mTargetId = fields[2];
+
+                const auto contentFile = std::find_if(contentFiles.begin(), contentFiles.end(),
+                    [&fields](const std::string& file) { return ::Misc::StringUtils::ciEqual(file, fields[4]); });
+                if (contentFile != contentFiles.end())
+                {
+                    desc->mTargetRefNum.mIndex = std::strtoul(fields[3].c_str(), nullptr, 10);
+                    desc->mTargetRefNum.mContentFile = static_cast<int>(contentFile - contentFiles.begin());
+                    desc->mHasTargetCell = true;
+                    if (fields[5].compare(0, 1, ":") == 0)
+                    {
+                        char separator = 0;
+                        std::istringstream cellStream(fields[5].substr(1));
+                        cellStream.imbue(std::locale::classic());
+                        cellStream >> desc->mTargetCell.mIndex.mX >> separator >> desc->mTargetCell.mIndex.mY;
+                        desc->mTargetCell.mPaged = true;
+                    }
+                    else
+                        desc->mTargetCell.mWorldspace = fields[5];
+                }
+                desc->forgetTarget();
+
+                // A start script has already been running since the login, and configure() would copy its values
+                mScripts.erase(name);
+                desc->mLocals.configure(*record);
+
+                ESM::Locals locals;
+                for (std::size_t i = 6; i < fields.size(); ++i)
+                {
+                    const std::size_t equals = fields[i].find('=');
+                    if (equals == std::string::npos || equals == 0)
+                        continue;
+                    const std::string value = fields[i].substr(equals + 1);
+                    ESM::Variant variant(static_cast<int>(std::strtol(value.c_str(), nullptr, 10)));
+                    if (value.find_first_of(".eE") != std::string::npos)
+                    {
+                        float number = 0.f;
+                        std::istringstream valueStream(value);
+                        valueStream.imbue(std::locale::classic());
+                        valueStream >> number;
+                        variant = ESM::Variant(number);
+                    }
+                    locals.mVariables.emplace_back(fields[i].substr(0, equals), variant);
+                }
+                desc->mLocals.read(locals, name);
+
+                mScripts[name] = desc;
+            }
+            catch (const std::exception& exception)
+            {
+                Log(Debug::Error) << "Failed to continue script " << name << ": " << exception.what();
+            }
+        }
+    }
+    /*
+        End of tes3mp addition
+    */
 }

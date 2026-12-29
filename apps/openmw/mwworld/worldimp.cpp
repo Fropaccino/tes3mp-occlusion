@@ -3089,6 +3089,7 @@ namespace MWWorld
         {
             const std::vector<MWWorld::Ptr> movedObjects = cellStore->getObjectsMovedToOtherCells();
             MWBase::Environment::get().getWindowManager()->forgetObjects(cellStore, movedObjects);
+            MWBase::Environment::get().getScriptManager()->getGlobalScripts().forgetObjects(cellStore, movedObjects);
 
             // Objects from this cell that are now in another one are about to be freed as well, so take them out of
             // the world and out of our actor lists first
