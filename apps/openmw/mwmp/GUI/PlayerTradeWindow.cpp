@@ -9,6 +9,8 @@
 #include <MyGUI_TextIterator.h>
 #include <MyGUI_Window.h>
 
+#include <components/misc/stringops.hpp>
+
 #include "../../mwbase/environment.hpp"
 #include "../../mwbase/windowmanager.hpp"
 
@@ -290,7 +292,10 @@ void mwmp::PlayerTradeWindow::move(const ServerItem& item, const std::string& ac
     }
     mCountAction = action;
     mCountKey = item.mKey;
-    mCountDialog->openCountDialog(MyGUI::TextIterator::toTagsString(item.getName()), question, item.mCount);
+    // "#" in a name typed by a player is stored as "##" already
+    std::string name = MyGUI::TextIterator::toTagsString(item.getName()).asUTF8();
+    Misc::StringUtils::replaceAll(name, "####", "##");
+    mCountDialog->openCountDialog(name, question, item.mCount);
 }
 
 void mwmp::PlayerTradeWindow::onCountChosen(MyGUI::Widget* /*sender*/, int count)

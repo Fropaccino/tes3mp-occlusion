@@ -7,6 +7,7 @@
 #include <MyGUI_InputManager.h>
 #include <MyGUI_ImageBox.h>
 
+#include <components/misc/stringops.hpp>
 #include <components/settings/settings.hpp>
 #include <components/widgets/box.hpp>
 
@@ -421,6 +422,17 @@ namespace MWGui
             mDynamicToolTipBox->changeWidgetSkin(MWBase::Environment::get().getWindowManager()->isGuiMode() ? "HUD_Box_NoTransp" : "HUD_Box");
 
         std::string caption = info.caption;
+
+        /*
+            Start of tes3mp addition
+
+            A "#" in a name typed by a player (a potion or an enchanted item) is stored as "##", the way the
+            edit box returns it, and has been doubled again by now. It would be shown as "##"
+        */
+        Misc::StringUtils::replaceAll(caption, "####", "##");
+        /*
+            End of tes3mp addition
+        */
         std::string image = info.icon;
         int imageSize = (image != "") ? info.imageSize : 0;
         std::string text = info.text;

@@ -589,8 +589,12 @@ MWMechanics::Alchemy::Result MWMechanics::Alchemy::create (const std::string& na
 
         Stop avoiding the sending of ID_PLAYER_INVENTORY packets and send all
         item removals stored so far
+
+        When every attempt has failed there is no potion to report: mStoredPotion would be an earlier
+        one, or not filled in at all
     */
-    mwmp::Main::get().getNetworking()->getWorldstate()->sendPotionRecord(&mStoredPotion, brewedCount);
+    if (brewedCount > 0)
+        mwmp::Main::get().getNetworking()->getWorldstate()->sendPotionRecord(&mStoredPotion, brewedCount);
     mwmp::Main::get().getLocalPlayer()->avoidSendingInventoryPackets = false;
     mwmp::Main::get().getLocalPlayer()->sendStoredItemRemovals();
     /*
