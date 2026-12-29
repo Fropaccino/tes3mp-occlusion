@@ -1,3 +1,5 @@
+#include <cstdint>
+#include <random>
 #include <stdexcept>
 #include <iostream>
 #include <string>
@@ -193,7 +195,27 @@ std::string listComparison(PacketPreInit::PluginContainer checksums, PacketPreIn
     return sstr.str();
 }
 
-Networking::Networking(): peer(RakNet::RakPeerInterface::GetInstance()), systemPacketController(peer),
+namespace
+{
+    // Everyone in a network has to have a different id, but on Windows the library picks one of only 256: it relies
+    // on the current time, which it counts from its own first use, so all but 8 bits are always 0.
+    // Somebody whose id was the server's never got an answer, because the server was talking to itself, and stood in
+    // the world without being logged in. Somebody whose id was another player's never got past the loading screen.
+    RakNet::RakPeerInterface* createPeer()
+    {
+        RakNet::RakPeerInterface* peer = RakNet::RakPeerInterface::GetInstance();
+        RakNet::RakNetGUID& guid = const_cast<RakNet::RakNetGUID&>(peer->GetGuidFromSystemAddress(RakNet::UNASSIGNED_SYSTEM_ADDRESS));
+
+        std::random_device randomDevice;
+        do
+            guid.g = (static_cast<std::uint64_t>(randomDevice()) << 32) | randomDevice();
+        while (guid.g == 0 || guid == RakNet::UNASSIGNED_CRABNET_GUID);
+
+        return peer;
+    }
+}
+
+Networking::Networking(): peer(createPeer()), systemPacketController(peer),
     playerPacketController(peer), actorPacketController(peer), objectPacketController(peer),
     worldstatePacketController(peer)
 {
@@ -326,6 +348,19 @@ void Networking::connect(const std::string &ip, unsigned short port, std::vector
                     LOG_MESSAGE_SIMPLE(TimedLog::LOG_WARN, "Received ID_CONNECTION_REQUESTED_ACCEPTED from %s",
                                        serverAddr.ToString());
 
+                    break;
+                }
+                // The game used to wait forever after these two
+                case ID_ALREADY_CONNECTED:
+                {
+                    errmsg = "The server still has your last connection.\nWait a minute and try again.";
+                    queue = false;
+                    break;
+                }
+                case ID_NO_FREE_INCOMING_CONNECTIONS:
+                {
+                    errmsg = "The server is full.\nTry again later.";
+                    queue = false;
                     break;
                 }
                 case ID_DISCONNECTION_NOTIFICATION:
