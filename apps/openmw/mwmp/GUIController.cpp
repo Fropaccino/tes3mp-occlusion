@@ -45,6 +45,7 @@
 #include "DedicatedPlayer.hpp"
 #include "PlayerList.hpp"
 #include "RunningScripts.hpp"
+#include "HeardTopics.hpp"
 
 
 mwmp::GUIController::GUIController(): mInputBox(0)
@@ -74,6 +75,7 @@ void mwmp::GUIController::cleanUp()
     mQuestWindow.reset();
     mQuestMarks.reset();
     mRunningScripts.reset();
+    mHeardTopics.reset();
     if (mChat != nullptr)
         delete mChat;
     mChat = nullptr;
@@ -173,6 +175,14 @@ void mwmp::GUIController::showMessageBox(const BasePlayer::GUIMessageBox &guiMes
         if (!mRunningScripts)
             mRunningScripts.reset(new RunningScripts);
         mRunningScripts->restore(guiMessageBox.label);
+        return;
+    }
+
+    if (guiMessageBox.id == HeardTopics::sMessageId)
+    {
+        if (!mHeardTopics)
+            mHeardTopics.reset(new HeardTopics);
+        mHeardTopics->restore(guiMessageBox.label);
         return;
     }
 
@@ -278,6 +288,8 @@ void mwmp::GUIController::update(float dt)
         mChat->update(dt);
     if (mRunningScripts)
         mRunningScripts->update(dt);
+    if (mHeardTopics)
+        mHeardTopics->update(dt);
 }
 
 void mwmp::GUIController::updateNameTags(const osg::Camera& camera, float dt)

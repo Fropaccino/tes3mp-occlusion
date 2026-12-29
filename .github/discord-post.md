@@ -1,13 +1,11 @@
-**Game build 29: TES3MP 0.8.1 + occlusion culling**
+**Game build 30: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 29:**
-- Now and then a login hung or put you in the world as a stranger. That is fixed.
-- Quests that wait for something in the background go on after you log out.
-- Four windmills in Skyrim have their inside again, and many small display fixes.
+**New in build 30:**
+- The Topics in your journal are still there after you log out, with everything people told you about them.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).
