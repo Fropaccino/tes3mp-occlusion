@@ -1,6 +1,8 @@
 #ifndef MWGUI_REFERENCEINTERFACE_H
 #define MWGUI_REFERENCEINTERFACE_H
 
+#include <vector>
+
 #include "../mwworld/ptr.hpp"
 
 namespace MWGui
@@ -18,6 +20,16 @@ namespace MWGui
         void checkReferenceAvailable(); ///< closes the window, if the MW-reference has become unavailable
 
         virtual void resetReference() { mPtr = MWWorld::Ptr(); }
+
+        /*
+            Start of tes3mp addition
+
+            Does this window need something from this cell, or one of these objects?
+        */
+        bool refersTo(const MWWorld::CellStore* cell, const std::vector<MWWorld::Ptr>& objects) const;
+        /*
+            End of tes3mp addition
+        */
 
     protected:
         virtual void onReferenceUnavailable() = 0; ///< called when reference has become unavailable

@@ -341,6 +341,17 @@ namespace MWGui
     ///Gracefully attempts to exit the topmost GUI mode
     void exitCurrentGuiMode() override;
 
+    /*
+        Start of tes3mp addition
+
+        Close the conversation the player is in, and close the windows about things that are about to be freed
+    */
+    void endConversation() override;
+    void forgetObjects(const MWWorld::CellStore* cell, const std::vector<MWWorld::Ptr>& objects) override;
+    /*
+        End of tes3mp addition
+    */
+
     void messageBox(const std::string & message, enum MWGui::ShowInDialogueMode showInDialogueMode = MWGui::ShowInDialogueMode_IfPossible) override;
     void staticMessageBox(const std::string& message) override;
     void removeStaticMessageBox() override;

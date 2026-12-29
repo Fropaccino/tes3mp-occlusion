@@ -306,6 +306,22 @@ namespace MWBase
             /** No guarantee of actually closing the window **/
             virtual void exitCurrentGuiMode() = 0;
 
+            /*
+                Start of tes3mp addition
+
+                Close the conversation the player is in, with everything opened from it (barter, spells, training...)
+            */
+            virtual void endConversation() = 0;
+
+            /*
+                Everything in this cell and these objects are about to be freed: close the windows about them and make
+                all windows forget them
+            */
+            virtual void forgetObjects(const MWWorld::CellStore* cell, const std::vector<MWWorld::Ptr>& objects) = 0;
+            /*
+                End of tes3mp addition
+            */
+
             virtual void messageBox (const std::string& message, enum MWGui::ShowInDialogueMode showInDialogueMode = MWGui::ShowInDialogueMode_IfPossible) = 0;
             virtual void staticMessageBox(const std::string& message) = 0;
             virtual void removeStaticMessageBox() = 0;

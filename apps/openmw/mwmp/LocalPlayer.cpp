@@ -1204,6 +1204,9 @@ void LocalPlayer::setCell()
     // To avoid crashes, close container windows this player may be in
     closeInventoryWindows();
 
+    // The one they were talking to stays behind
+    MWBase::Environment::get().getWindowManager()->endConversation();
+
     world->getPlayer().setTeleported(true);
 
     int x = cell.mData.mX;

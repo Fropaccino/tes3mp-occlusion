@@ -65,6 +65,7 @@
 #include <components/misc/resourcehelpers.hpp>
 #include <components/misc/frameratelimiter.hpp>
 
+#include "../mwbase/dialoguemanager.hpp"
 #include "../mwbase/inputmanager.hpp"
 #include "../mwbase/statemanager.hpp"
 #include "../mwbase/soundmanager.hpp"
@@ -1325,6 +1326,68 @@ namespace MWGui
 
         updateVisible();
     }
+
+    /*
+        Start of tes3mp addition
+
+        Close the conversation the player is in, with everything opened from it (barter, spells, training...)
+    */
+    void WindowManager::endConversation()
+    {
+        if (!containsMode(GM_Dialogue))
+            return;
+
+        MWBase::Environment::get().getDialogueManager()->goodbyeSelected();
+
+        for (GuiMode mode : { GM_Barter, GM_SpellBuying, GM_Travel, GM_SpellCreation, GM_Enchanting, GM_Training,
+                              GM_MerchantRepair, GM_Companion, GM_Dialogue })
+        {
+            if (containsMode(mode))
+                removeGuiMode(mode, true);
+        }
+    }
+
+    /*
+        A cell is about to be freed. A window about someone in it (a conversation that was still open when the server
+        moved the player away, for instance) would go on using them, which gave an error in every frame from then on
+    */
+    void WindowManager::forgetObjects(const MWWorld::CellStore* cell, const std::vector<MWWorld::Ptr>& objects)
+    {
+        std::vector<ReferenceInterface*> affected;
+        std::vector<GuiMode> affectedModes;
+
+        for (WindowBase* window : mWindows)
+        {
+            ReferenceInterface* reference = dynamic_cast<ReferenceInterface*>(window);
+            if (reference == nullptr || !reference->refersTo(cell, objects))
+                continue;
+
+            affected.push_back(reference);
+
+            for (GuiMode mode : mGuiModes)
+            {
+                const std::vector<WindowBase*>& windows = mGuiModeStates[mode].mWindows;
+                if (std::find(windows.begin(), windows.end(), window) != windows.end())
+                    affectedModes.push_back(mode);
+            }
+        }
+
+        // They still exist now, so the windows can be closed the normal way
+        if (std::find(affectedModes.begin(), affectedModes.end(), GM_Dialogue) != affectedModes.end())
+            endConversation();
+
+        for (GuiMode mode : affectedModes)
+        {
+            if (containsMode(mode))
+                removeGuiMode(mode, true);
+        }
+
+        for (ReferenceInterface* reference : affected)
+            reference->resetReference();
+    }
+    /*
+        End of tes3mp addition
+    */
 
     void WindowManager::goToJail(int days)
     {

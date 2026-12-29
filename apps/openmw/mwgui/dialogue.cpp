@@ -598,6 +598,16 @@ namespace MWGui
         for (DialogueText* text : mHistoryContents)
             delete text;
         mHistoryContents.clear();
+
+        /*
+            Start of tes3mp addition
+
+            The conversation can be closed while the player is choosing how to persuade someone
+        */
+        mPersuasionDialog.setVisible(false);
+        /*
+            End of tes3mp addition
+        */
     }
 
     bool DialogueWindow::setKeywords(std::list<std::string> keyWords)

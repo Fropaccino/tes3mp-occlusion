@@ -400,7 +400,53 @@ namespace MWGui
             std::string secs =  " " + MWBase::Environment::get().getWindowManager()->getGameSettingString("sseconds", "");
 
             std::string effectIDStr = ESM::MagicEffect::effectIdToString(mEffectParams.mEffectID);
-            std::string spellLine = MWBase::Environment::get().getWindowManager()->getGameSettingString(effectIDStr, "");
+            std::string spellLine;
+
+            /*
+                Start of tes3mp addition
+
+                As in the original game: "Restore Intelligence" and not "Restore Attribute Intelligence"
+            */
+            if ((magicEffect->mData.mFlags & ESM::MagicEffect::TargetSkill && mEffectParams.mSkill != -1)
+                || (magicEffect->mData.mFlags & ESM::MagicEffect::TargetAttribute && mEffectParams.mAttribute != -1))
+            {
+                std::string verb;
+
+                switch (mEffectParams.mEffectID)
+                {
+                    case ESM::MagicEffect::AbsorbAttribute:
+                    case ESM::MagicEffect::AbsorbSkill:
+                        verb = "sAbsorb";
+                        break;
+                    case ESM::MagicEffect::DamageAttribute:
+                    case ESM::MagicEffect::DamageSkill:
+                        verb = "sDamage";
+                        break;
+                    case ESM::MagicEffect::DrainAttribute:
+                    case ESM::MagicEffect::DrainSkill:
+                        verb = "sDrain";
+                        break;
+                    case ESM::MagicEffect::FortifyAttribute:
+                    case ESM::MagicEffect::FortifySkill:
+                        verb = "sFortify";
+                        break;
+                    case ESM::MagicEffect::RestoreAttribute:
+                    case ESM::MagicEffect::RestoreSkill:
+                        verb = "sRestore";
+                        break;
+                    default:
+                        break;
+                }
+
+                if (!verb.empty())
+                    spellLine = MWBase::Environment::get().getWindowManager()->getGameSettingString(verb, "");
+            }
+
+            if (spellLine.empty())
+                spellLine = MWBase::Environment::get().getWindowManager()->getGameSettingString(effectIDStr, "");
+            /*
+                End of tes3mp addition
+            */
 
             if (magicEffect->mData.mFlags & ESM::MagicEffect::TargetSkill && mEffectParams.mSkill != -1)
             {
@@ -443,7 +489,8 @@ namespace MWGui
             // constant effects have no duration and no target
             if (!mEffectParams.mIsConstant)
             {
-                if (!(magicEffect->mData.mFlags & ESM::MagicEffect::AppliedOnce))
+                // (The effects of an ingredient have no duration: some of them said "for 1 sec")
+                if (!(magicEffect->mData.mFlags & ESM::MagicEffect::AppliedOnce) && !mEffectParams.mNoMagnitude)
                     mEffectParams.mDuration = std::max(1, mEffectParams.mDuration);
 
                 if (mEffectParams.mDuration > 0 && !(magicEffect->mData.mFlags & ESM::MagicEffect::NoDuration))

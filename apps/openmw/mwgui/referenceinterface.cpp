@@ -19,4 +19,29 @@ namespace MWGui
             onReferenceUnavailable();
         }
     }
+
+    /*
+        Start of tes3mp addition
+
+        Does this window need something from this cell, or one of these objects?
+    */
+    bool ReferenceInterface::refersTo(const MWWorld::CellStore* cell, const std::vector<MWWorld::Ptr>& objects) const
+    {
+        if (mPtr.isEmpty())
+            return false;
+
+        if (mPtr.isInCell() && mPtr.getCell() == cell)
+            return true;
+
+        for (const MWWorld::Ptr& object : objects)
+        {
+            if (object == mPtr)
+                return true;
+        }
+
+        return false;
+    }
+    /*
+        End of tes3mp addition
+    */
 }
