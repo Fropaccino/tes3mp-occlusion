@@ -35,5 +35,5 @@ jobs:
           echo "Announcing $URL"
           BODY=$(sed "s|{{URL}}|${URL}|" .github/discord-post.md)
           jq -n --arg c "$BODY" '{content: $c, allowed_mentions: {parse: []}}' > payload.json
-          curl -sS --fail-with-body -H "Content-Type: application/json" -d @payload.json "${WEBHOOK}?wait=true" > answer.json
-          echo "Posted as message $(jq -r .id answer.json)."
+          curl -sS --fail-with-body -H "Content-Type: application/json" -d @payload.json "${WEBHOOK}?wait=true" > /dev/null
+          echo "Posted."
