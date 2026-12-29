@@ -1,6 +1,6 @@
 name: Publish tested build 30
 
-# One time: releases the zip of the tested "Test build" run as a draft of build-30, without building again
+# One time: publishes the checked draft release build-30
 on:
   push:
     branches: ['publish-build30']
@@ -20,21 +20,4 @@ jobs:
       TARGET: "dc32e3048e75cde6fda074e897e45fea4547c001"
       EXE_SHA256: "4b13a2a77cd933636119a76d1408479fae9b4aa3ca561c4570c38ac85356067b"
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: dc32e3048e75cde6fda074e897e45fea4547c001
-      - run: |
-          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
-          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
-          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
-          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
-          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
-          cat > notes.md <<'N'
-          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
-
-          Changes since build 29:
-          - The journal's Topics stay after a login, with everything people said (needs heardTopics.lua on the server).
-
-          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
-          N
-          gh release create build-30 --draft TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 30)" --notes-file notes.md
+      - run: gh release edit build-30 --draft=false --latest
