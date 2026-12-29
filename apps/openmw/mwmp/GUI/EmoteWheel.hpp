@@ -20,13 +20,13 @@ namespace osgMyGUI
 
 namespace mwmp
 {
-    /// The emotes in a wheel with two rings for as long as the key is held: move the mouse to one and let go to play
+    /// The emotes in a wheel with up to three rings for as long as the key is held: move the mouse to one and let go to play
     /// it. Letting go in the middle, a right click or opening a menu cancels.
     ///
     /// The server sends the emotes as a miscellaneous item record "mt_emotes", one per line in its name. A line is
-    /// "<ring>|<icon>|<short name>|<name>": ring 1 is the inner one and 2 the outer one, the icon is a picture in
+    /// "<ring>|<icon>|<short name>|<name>": ring 1 is the inner one and 3 the outer one, the icon is a picture in
     /// resources/vfs/mt/emotes, the short name goes under it and the name in the middle of the wheel. A line without
-    /// "|" is just a name in the outer ring, which is what servers send before they know what this client can do.
+    /// "|" is just a name in the second ring, which is what servers send before they know what this client can do.
     ///
     /// The client confirms the first record with a GUI answer with the id 77720, which also tells the server that this
     /// client has the wheel, popups and game data lists. The picked emote goes back as the id 77721 with the number of
@@ -53,7 +53,7 @@ namespace mwmp
     private:
         struct Emote
         {
-            int mRing;                      // 0 = inner, 1 = outer
+            int mRing;                      // from 0, the inner one
             int mSlot;                      // place in its ring, clockwise from the top
             std::string mIcon;
             std::string mLabel;
@@ -67,6 +67,7 @@ namespace mwmp
         void close();
         void createWidgets();
         void destroyWidgets();
+        float getWheelRadius() const;
         void drawWheel();
         void drawHighlight();
         void select(int emote);
@@ -76,7 +77,8 @@ namespace mwmp
 
         std::string mText;                  // the record as last read
         std::vector<Emote> mEmotes;
-        std::array<int, 2> mSlotCounts{{0, 0}};
+        std::array<int, 3> mSlotCounts{{0, 0, 0}};
+        int mRingCount = 0;                 // the wheel is only as big as its rings
         float mTimeToCheck = 0.f;
 
         bool mKeyHeld = false;

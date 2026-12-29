@@ -14,7 +14,7 @@ class Skel:
                 if c>=0: walk(c,o.name)
         walk(n.roots[0],None)
         s.rest={k:[a.copy(),b.copy()] for k,(a,b) in s.L.items()}
-        k=load(kf); names=[r.s for r in k.r if r.t=='NiStringExtraData']; cs=[r for r in k.r if r.t=='NiKeyframeController']; s.kf=dict((a,k.r[c.data]) for a,c in zip(names,cs))
+        k=kf if isinstance(kf,Nif) else load(kf); names=[r.s for r in k.r if r.t=='NiStringExtraData']; cs=[r for r in k.r if r.t=='NiKeyframeController']; s.kf=dict((a,k.r[c.data]) for a,c in zip(names,cs))
         s.names=names; s.keys=[r for r in k.r if r.t=='NiTextKeyExtraData'][0].k
         s.L=s.at(t)
     def at(s,t):
