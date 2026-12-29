@@ -748,7 +748,11 @@ namespace MWRender
             Our own emotes come with the game and don't depend on that setting
         */
         else if (kfname.compare(6, std::string::npos, "/xbase_anim.kf") == 0 || kfname.compare(6, std::string::npos, "/xbase_animkna.kf") == 0)
-            addSingleAnimSource("animations/" + kfname.substr(7, kfname.size() - 10) + "/mt_emotes.kf", baseModel);
+        {
+            const std::string folder = "animations/" + kfname.substr(7, kfname.size() - 10);
+            addSingleAnimSource(folder + "/mt_emotes.kf", baseModel);
+            addSingleAnimSource(folder + "/mt_emotes_dubious.kf", baseModel);
+        }
         /*
             End of tes3mp addition
         */

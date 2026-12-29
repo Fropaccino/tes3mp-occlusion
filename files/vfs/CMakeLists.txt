@@ -55,6 +55,27 @@ set(EMOTE_ICON_FILES
     mt/emotes/mtcheer.png
     mt/emotes/mtclap.png
     mt/emotes/mtdance.png
+    mt/emotes/mtdbow.png
+    mt/emotes/mtdcurtsy.png
+    mt/emotes/mtddeepbow.png
+    mt/emotes/mtddespair.png
+    mt/emotes/mtddismiss.png
+    mt/emotes/mtdenough.png
+    mt/emotes/mtdexplain.png
+    mt/emotes/mtdfacepalm.png
+    mt/emotes/mtdflourish.png
+    mt/emotes/mtdgo.png
+    mt/emotes/mtdheadshake.png
+    mt/emotes/mtdhello.png
+    mt/emotes/mtdno.png
+    mt/emotes/mtdrespect.png
+    mt/emotes/mtdsalute.png
+    mt/emotes/mtdscold.png
+    mt/emotes/mtdshrug.png
+    mt/emotes/mtdsigh.png
+    mt/emotes/mtdthumbsup.png
+    mt/emotes/mtdtiphat.png
+    mt/emotes/mtdwave.png
     mt/emotes/mtfacepalm.png
     mt/emotes/mtkneel.png
     mt/emotes/mtlaugh.png
@@ -82,3 +103,7 @@ copy_all_resource_files(${CMAKE_CURRENT_SOURCE_DIR} ${OPENMW_MYGUI_FILES_ROOT} r
 # Our own emotes, made by files/emotes/export.py
 copy_resource_file("${SDIR}/animations/xbase_anim/mt_emotes.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_anim/mt_emotes.kf")
 copy_resource_file("${SDIR}/animations/xbase_animkna/mt_emotes.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_animkna/mt_emotes.kf")
+
+# The emotes by dubiousNPC (CC0), made by files/emotes/dubious.py
+copy_resource_file("${SDIR}/animations/xbase_anim/mt_emotes_dubious.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_anim/mt_emotes_dubious.kf")
+copy_resource_file("${SDIR}/animations/xbase_animkna/mt_emotes_dubious.kf" "${OPENMW_MYGUI_FILES_ROOT}" "resources/vfs/animations/xbase_animkna/mt_emotes_dubious.kf")

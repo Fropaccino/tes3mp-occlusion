@@ -8,4 +8,12 @@
 - `MORROWIND_BSA=... python3 icons.py files/vfs/mt/emotes` draws the pictures on the emote wheel. A new emote needs a line in its list `ALL` and in files/vfs/CMakeLists.txt.
 
 Group names start with `mt`; the client treats those as emotes (LocalPlayer::playAnimation). The server's emoteMenu.lua lists them.
-Needs numpy and Pillow. No game files or other mods' animations are included.
+Needs numpy and Pillow. No game files are included.
+
+## Emotes by dubiousNPC
+
+`mt_emotes_dubious.kf` has the 21 emotes of xEmotes1 from https://github.com/dubiousNPC/Dubious_animation_Repo, which dubiousNPC gives away under CC0. Thank you!
+The movements are as made; `dubious.py` gives them our names (`mtd...`) and adds a short way from the standing pose and back.
+
+- `MORROWIND_BSA=... python3 dubious.py <unpacked xEmotes1.zip> files/vfs` writes the two files again.
+- Their pictures come from the list `DUBIOUS` in icons.py.

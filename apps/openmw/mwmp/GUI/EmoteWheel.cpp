@@ -36,21 +36,19 @@ namespace
     // 3 = also build 14: spell effects of party members, our own emotes, trading and inspecting players,
     // 4 = also inspecting yourself, 5 = also the wheel with two rings and pictures,
     // 6 = also our own name above our head in third person, 7 = also the quest menu, 8 = asks where to recall to,
-    // 9 = also small buttons on the rows of a menu
-    const std::string sFeatures = "9";
+    // 9 = also small buttons on the rows of a menu, 10 = also the emotes by dubiousNPC and a third ring on the wheel
+    const std::string sFeatures = "10";
     const std::string sIconFolder = "mt/emotes/";
-    const std::array<int, 2> sMaxSlots{{12, 24}};
+    const std::array<int, 3> sMaxSlots{{12, 18, 24}};
     const float sCheckInterval = 0.5f;
     const float sPi = 3.14159265f;
 
     // Sizes at full size, in pixels of the interface
-    const std::array<float, 2> sInnerRadius{{88.f, 176.f}};    // of each ring
-    const float sOuterRadius = 300.f;
+    const std::array<float, 4> sRingEdge{{88.f, 160.f, 250.f, 345.f}}; // where each ring starts, and the end of the last
     const float sFrameWidth = 9.f;
-    const float sWheelRadius = sOuterRadius + sFrameWidth + 3.f;
     const float sScreenGap = 12.f;                              // left free above and below on low resolutions
-    const std::array<float, 2> sIconRadius{{133.f, 240.f}};     // where the emotes are
-    const std::array<int, 2> sIconSize{{40, 52}};
+    const std::array<float, 3> sIconRadius{{124.f, 206.f, 298.f}}; // where the emotes are
+    const std::array<int, 3> sIconSize{{38, 48, 52}};
     const float sSelectedGrowth = 1.15f;
     const int sLabelWidth = 120;
     const int sLabelHeight = 18;
@@ -60,7 +58,7 @@ namespace
     const int sPointerSize = 14;
 
     const float sPointerSpeed = 1.5f;
-    const float sPointerRange = 250.f;                          // well into the outer ring, so a flick is enough
+    const float sPointerRange = 45.f;                           // how far into the outer ring it goes, so a flick is enough
 
     const osg::Vec3f sBronze(0.70f, 0.55f, 0.32f);
     const MyGUI::Colour sNormalColour(0.79f, 0.65f, 0.38f);
@@ -196,7 +194,8 @@ void mwmp::EmoteWheel::readEmotes()
     close();
     destroyWidgets();
     mEmotes.clear();
-    mSlotCounts = {{0, 0}};
+    mSlotCounts = {{0, 0, 0}};
+    mRingCount = 0;
     std::istringstream lines(text);
     for (std::string line; std::getline(lines, line);)
     {
@@ -216,6 +215,8 @@ void mwmp::EmoteWheel::readEmotes()
             std::getline(fields, emote.mName);
             if (ring == "1")
                 emote.mRing = 0;
+            else if (ring == "3")
+                emote.mRing = 2;
             if (!isIconName(emote.mIcon))
                 emote.mIcon.clear();
         }
@@ -223,6 +224,7 @@ void mwmp::EmoteWheel::readEmotes()
         if (count >= sMaxSlots[emote.mRing])
             break; // the numbers of the lines must stay right
         emote.mSlot = count++;
+        mRingCount = std::max(mRingCount, emote.mRing + 1);
         mEmotes.push_back(emote);
     }
 
@@ -362,12 +364,17 @@ void mwmp::EmoteWheel::destroyWidgets()
     mSize = mPixels = 0.f;
 }
 
+float mwmp::EmoteWheel::getWheelRadius() const
+{
+    return sRingEdge[mRingCount] + sFrameWidth + 3.f;
+}
+
 void mwmp::EmoteWheel::drawWheel()
 {
     const float scale = mSize * mPixels;
-    const int size = static_cast<int>(std::ceil(2.f * sWheelRadius * scale));
-    const std::array<float, 2> inner{{sInnerRadius[0] * scale, sInnerRadius[1] * scale}};
-    const float outer = sOuterRadius * scale;
+    const int size = static_cast<int>(std::ceil(2.f * getWheelRadius() * scale));
+    const float inner = sRingEdge[0] * scale;
+    const float outer = sRingEdge[mRingCount] * scale;
     const float frame = sFrameWidth * scale;
 
     drawTexture(*mWheelTexture, size, size, [&] (float column, float row)
@@ -380,11 +387,15 @@ void mwmp::EmoteWheel::drawWheel()
         if (radius > outer + frame + 3.f)
             return paint;
 
-        float edge = std::min(outer - radius, std::min(std::abs(radius - inner[0]), std::abs(radius - inner[1])));
+        float edge = outer - radius;
+        for (int ring = 0; ring < mRingCount; ++ring)
+            edge = std::min(edge, std::abs(radius - sRingEdge[ring] * scale));
         float spoke = 100.f * scale;
-        if (radius > inner[0] && radius < outer)
+        if (radius > inner && radius < outer)
         {
-            const int ring = radius > inner[1] ? 1 : 0;
+            int ring = 0;
+            while (ring + 1 < mRingCount && radius > sRingEdge[ring + 1] * scale)
+                ++ring;
             if (mSlotCounts[ring] > 1)
                 spoke = distanceToSpoke(getAngle(x, y), radius, mSlotCounts[ring]);
             edge = std::min(edge, spoke);
@@ -400,8 +411,9 @@ void mwmp::EmoteWheel::drawWheel()
         const float light = radius > 1.f ? (-0.6f * x - 0.8f * y) / radius : 0.f;
         const float grain = getGrain(static_cast<int>(column / scale), static_cast<int>(row / scale));
         drawRim(paint, radius - outer - frame / 2.f, frame, light, grain);
-        drawRim(paint, radius - inner[1], 3.4f * scale, light, grain);
-        drawRim(paint, radius - inner[0], 5.f * scale, light, grain);
+        for (int ring = 1; ring < mRingCount; ++ring)
+            drawRim(paint, radius - sRingEdge[ring] * scale, 3.4f * scale, light, grain);
+        drawRim(paint, radius - inner, 5.f * scale, light, grain);
         return paint;
     });
 }
@@ -416,11 +428,12 @@ void mwmp::EmoteWheel::drawHighlight()
     const int slots = mSlotCounts[emote.mRing];
     const float slot = 2.f * sPi / slots;
     const float middle = slot * emote.mSlot;
-    const float inner = sInnerRadius[emote.mRing] + 2.f;
-    const float outer = (emote.mRing == 0 ? sInnerRadius[1] : sOuterRadius) - 1.f;
+    const float inner = sRingEdge[emote.mRing] + 2.f;
+    const float outer = sRingEdge[emote.mRing + 1] - 1.f;
+    const float wheelRadius = getWheelRadius();
 
     // Only the part of the wheel that the slot is in
-    float left = sWheelRadius, right = -sWheelRadius, top = sWheelRadius, bottom = -sWheelRadius;
+    float left = wheelRadius, right = -wheelRadius, top = wheelRadius, bottom = -wheelRadius;
     const int steps = 32;
     for (int i = 0; i <= steps; ++i)
     {
@@ -433,16 +446,16 @@ void mwmp::EmoteWheel::drawHighlight()
             bottom = std::max(bottom, -radius * std::cos(angle));
         }
     }
-    const MyGUI::IntCoord coord(static_cast<int>(std::floor((sWheelRadius + left) * mSize)) - 2,
-        static_cast<int>(std::floor((sWheelRadius + top) * mSize)) - 2,
+    const MyGUI::IntCoord coord(static_cast<int>(std::floor((wheelRadius + left) * mSize)) - 2,
+        static_cast<int>(std::floor((wheelRadius + top) * mSize)) - 2,
         static_cast<int>(std::ceil((right - left) * mSize)) + 4, static_cast<int>(std::ceil((bottom - top) * mSize)) + 4);
 
     const float scale = mSize * mPixels;
     drawTexture(*mHighlightTexture, static_cast<int>(std::ceil(coord.width * mPixels)),
         static_cast<int>(std::ceil(coord.height * mPixels)), [&] (float column, float row)
     {
-        const float x = column + (coord.left - sWheelRadius * mSize) * mPixels;
-        const float y = row + (coord.top - sWheelRadius * mSize) * mPixels;
+        const float x = column + (coord.left - wheelRadius * mSize) * mPixels;
+        const float y = row + (coord.top - wheelRadius * mSize) * mPixels;
         const float radius = std::hypot(x, y);
         float distance = std::min(radius - inner * scale, outer * scale - radius);
         if (slots > 1)
@@ -463,8 +476,8 @@ void mwmp::EmoteWheel::drawHighlight()
 void mwmp::EmoteWheel::placeEmote(const Emote& emote, bool isSelected)
 {
     const float angle = 2.f * sPi * emote.mSlot / mSlotCounts[emote.mRing];
-    const float middleX = (sWheelRadius + sIconRadius[emote.mRing] * std::sin(angle)) * mSize;
-    const float middleY = (sWheelRadius - sIconRadius[emote.mRing] * std::cos(angle)) * mSize;
+    const float middleX = (getWheelRadius() + sIconRadius[emote.mRing] * std::sin(angle)) * mSize;
+    const float middleY = (getWheelRadius() - sIconRadius[emote.mRing] * std::cos(angle)) * mSize;
     const bool hasLabel = !emote.mImage || mSize >= sSmallestWithLabels;
     const float iconY = middleY - (hasLabel ? 7.f * mSize : 0.f);
     if (emote.mImage)
@@ -484,9 +497,9 @@ void mwmp::EmoteWheel::layout()
 {
     // In the middle of the screen, which can change size while the wheel is open
     const MyGUI::IntSize& screen = MyGUI::RenderManager::getInstance().getViewSize();
-    const float size = std::min(1.f, (std::min(screen.width, screen.height) - 2.f * sScreenGap) / (2.f * sWheelRadius));
+    const float size = std::min(1.f, (std::min(screen.width, screen.height) - 2.f * sScreenGap) / (2.f * getWheelRadius()));
     const float pixels = std::max(1.f, MWBase::Environment::get().getWindowManager()->getScalingFactor());
-    const int width = static_cast<int>(std::ceil(2.f * sWheelRadius * size));
+    const int width = static_cast<int>(std::ceil(2.f * getWheelRadius() * size));
     mRoot->setCoord((screen.width - width) / 2, (screen.height - width) / 2, width, width);
 
     if (size != mSize || pixels != mPixels)
@@ -497,15 +510,15 @@ void mwmp::EmoteWheel::layout()
         drawWheel();
 
         const int middle = width / 2;
-        const int textWidth = static_cast<int>(2.f * sInnerRadius[0] * size) - 12;
+        const int textWidth = static_cast<int>(2.f * sRingEdge[0] * size) - 12;
         const int iconSize = static_cast<int>(sCenterIconSize * size);
         mCenterIcon->setCoord(middle - iconSize / 2, middle - iconSize - static_cast<int>(2.f * size), iconSize, iconSize);
         mCenterName->setCoord(middle - textWidth / 2, middle + 2, textWidth, 22);
         mCenterHint->setCoord(middle - textWidth / 2, middle + 22, textWidth, 34);
         select(mSelected);
     }
-    mPointer->setCoord(static_cast<int>((sWheelRadius + mPointerX) * size) - sPointerSize / 2,
-        static_cast<int>((sWheelRadius + mPointerY) * size) - sPointerSize / 2, sPointerSize, sPointerSize);
+    mPointer->setCoord(static_cast<int>((getWheelRadius() + mPointerX) * size) - sPointerSize / 2,
+        static_cast<int>((getWheelRadius() + mPointerY) * size) - sPointerSize / 2, sPointerSize, sPointerSize);
 }
 
 void mwmp::EmoteWheel::select(int selected)
@@ -526,11 +539,14 @@ void mwmp::EmoteWheel::select(int selected)
 int mwmp::EmoteWheel::findEmote(float x, float y) const
 {
     const float radius = std::hypot(x, y);
-    if (radius < sInnerRadius[0])
+    if (radius < sRingEdge[0] || mRingCount == 0)
         return -1;
-    int ring = radius < sInnerRadius[1] ? 0 : 1;
-    if (mSlotCounts[ring] == 0)
-        ring = 1 - ring;
+    int ring = 0;
+    while (ring + 1 < mRingCount && radius > sRingEdge[ring + 1])
+        ++ring;
+    // An empty ring counts as part of the next one
+    while (ring + 1 < mRingCount && mSlotCounts[ring] == 0)
+        ++ring;
     const int slots = mSlotCounts[ring];
     if (slots == 0)
         return -1;
@@ -546,10 +562,11 @@ void mwmp::EmoteWheel::mouseMoved(int x, int y)
     mPointerX += x * sPointerSpeed;
     mPointerY += y * sPointerSpeed;
     const float distance = std::hypot(mPointerX, mPointerY);
-    if (distance > sPointerRange)
+    const float range = sRingEdge[std::max(1, mRingCount) - 1] + sPointerRange;
+    if (distance > range)
     {
-        mPointerX *= sPointerRange / distance;
-        mPointerY *= sPointerRange / distance;
+        mPointerX *= range / distance;
+        mPointerY *= range / distance;
     }
 
     const int selected = findEmote(mPointerX, mPointerY);

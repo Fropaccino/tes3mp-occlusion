@@ -15,7 +15,12 @@ ALL={
 FEMALE={'idle4':(3.3,20,66),'idle5':(7.2,0,66)}
 BEAST={'idle2':(5.2,-35,62),'idle6':(26.3,10,66),'idle9':(45.4,20,66)}
 LIGHT,DARK=np.array([250,226,172.]),np.array([176,134,74.])
-def figure(W,yaw,crop):
+# the ones by dubiousNPC, from their file (dubious.py). A 'f' at the end also draws the thumb and first finger
+DUBIOUS={'mtdwave':(.75,10,70),'mtdhello':(.9,20,66),'mtdtiphat':(.95,25,62),'mtdsalute':(.95,20,62),'mtdrespect':(1.0,35,62),
+ 'mtdbow':(1.6,70,0),'mtddeepbow':(1.55,85,0),'mtdflourish':(1.75,70,0),'mtdcurtsy':(1.75,40,0),
+ 'mtdshrug':(.95,5,66),'mtdthumbsup':(1.1,55,62,'f'),'mtdgo':(.95,15,66,'f'),'mtdexplain':(.9,60,62,'f'),'mtdscold':(1.5,-25,66,'f'),
+ 'mtddismiss':(1.0,40,66),'mtdno':(.75,55,62),'mtdenough':(.85,10,66),'mtdsigh':(.95,15,66),'mtdfacepalm':(.95,45,66),'mtdheadshake':(1.6,20,66),'mtddespair':(1.2,20,62)}
+def figure(W,yaw,crop,fingers=''):
     a=np.radians(180+yaw); c,s=np.cos(a),np.sin(a); t=np.radians(6)
     V=np.array([[1,0,0],[0,np.cos(t),-np.sin(t)],[0,np.sin(t),np.cos(t)]])@np.array([[c,-s,0],[s,c,0],[0,0,1]])
     J=lambda n:V@W['Bip01 '+n][1]
@@ -28,6 +33,9 @@ def figure(W,yaw,crop):
         part((th,8.2),(ca,5.6)); part((ca,5.4),(fo,3.7)); part((fo,3.7),(toe,3.0))
         ua,fa,ha=J(a+' UpperArm'),J(a+' Forearm'),J(a+' Hand'); tip=on(a+' Hand',(7.5,0,0))
         part((ua,5.8),(fa,4.3),depth=-1); part((fa,4.2),(ha,3.1),depth=-2); part((ha,3.2),(tip,3.0),depth=-2.5)
+        if fingers and a=='R':
+            for f,l,r in(('Finger0',6.,1.5),('Finger1',8.,1.4)):
+                q=W['Bip01 R '+f]; q1=W['Bip01 R %s1'%f]; end=V@(q1[1]+q1[0]@np.array([l*.55,0,0])); part((V@q[1],r),(V@q1[1],r),(end,r),depth=-2.7)
     ch=[V@(W['Bip01 Spine2'][1]*.35+W['Bip01 %s UpperArm'%a][1]*.65) for a in 'LR']; pe=[J(a+' Thigh') for a in 'LR']; mid=J('Spine1')
     part((ch[0],7.5),(ch[1],7.5),(mid,9)); part((mid,9),(pe[0],8.2),(pe[1],8.2))
     he=J('Head'); up=V@(W['Bip01 Head'][0]@np.array([1.,0,0])); part((J('Neck'),4.),(he+up*2,4.2)); part((he+up*4,6.6),(he+up*8.5,7.0),depth=-.5)
@@ -64,7 +72,7 @@ def convex(p):
             h.append(q)
         out+=h[:-1]
     return out
-def idle(sk,t,yaw,crop): return figure(sk.world(sk.at(t)),yaw,crop)
+def idle(sk,t,yaw,crop,fingers=''): return figure(sk.world(sk.at(t)),yaw,crop,fingers)
 def draw(rig,name,t,yaw,crop):
     if name not in C: return idle(rig.sk,t,yaw,crop)
     c=C[name]; return figure(rig.full(rig.solve(c.pose(c.bake(rig),t))),yaw,crop)
@@ -72,5 +80,8 @@ if __name__=='__main__':
     import os
     rig=Rig(False); os.makedirs(sys.argv[1],exist_ok=True)
     for n,q in ALL.items(): draw(rig,n,*q).save(sys.argv[1]+'/'+n+'.png')
+    here=os.path.dirname(os.path.abspath(__file__)); kf=Nif(open(here+'/../vfs/animations/xbase_anim/mt_emotes_dubious.kf','rb').read())
+    sk=Skel('xbase_anim.nif',kf); start={k.split(':')[0].lower():t for t,k in sk.keys if k.endswith('Start')}
+    for n,q in DUBIOUS.items(): idle(sk,start[n]+q[0],*q[1:]).save(sys.argv[1]+'/'+n+'.png')
     for q,sk in((FEMALE,Skel('xbase_anim_female.nif','xbase_anim_female.kf')),(BEAST,Rig(True).sk)):
         for n,v in q.items(): idle(sk,*v).save(sys.argv[1]+'/'+n+('_female' if q is FEMALE else '_beast')+'.png')
