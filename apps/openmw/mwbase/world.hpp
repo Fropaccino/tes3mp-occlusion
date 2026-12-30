@@ -771,8 +771,9 @@ namespace MWBase
 
             /// Teleports \a ptr to the closest reference of \a id (e.g. DivineMarker, PrisonMarker, TempleMarker)
             /// @note id must be lower case
+            /// @param teleportFollowers Whether the followers of \a ptr come along
             virtual void teleportToClosestMarker (const MWWorld::Ptr& ptr,
-                                                  const std::string& id) = 0;
+                                                  const std::string& id, bool teleportFollowers = false) = 0;
 
             enum DetectionType
             {

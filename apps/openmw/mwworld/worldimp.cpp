@@ -4005,7 +4005,7 @@ namespace MWWorld
     }
 
     void World::teleportToClosestMarker (const MWWorld::Ptr& ptr,
-                                          const std::string& id)
+                                          const std::string& id, bool teleportFollowers)
     {
         MWWorld::ConstPtr closestMarker = getClosestMarker( ptr, id );
 
@@ -4019,7 +4019,7 @@ namespace MWWorld
         if ( !closestMarker.mCell->isExterior() )
             cellName = closestMarker.mCell->getCell()->mName;
 
-        MWWorld::ActionTeleport action(cellName, closestMarker.getRefData().getPosition(), false);
+        MWWorld::ActionTeleport action(cellName, closestMarker.getRefData().getPosition(), teleportFollowers);
         action.execute(ptr);
     }
 

@@ -34,6 +34,7 @@ namespace mwmp
     class GUIChat;
     class NameTags;
     class PartyBars;
+    class FollowerBars;
     class PartyMarkers;
     class Popups;
     class EmoteWheel;
@@ -88,6 +89,7 @@ namespace mwmp
 
         /// Names and titles above the other players' heads; call it when the camera has been updated for this frame
         void updateNameTags(const osg::Camera& camera, float dt);
+        /// The party and, below it, the followers
         void updatePartyBars(float dt);
         /// Where party members and their pings are; call it when the camera has been updated for this frame
         void updatePartyMarkers(const osg::Camera& camera, float dt);
@@ -130,6 +132,7 @@ namespace mwmp
         GUIChat *mChat;
         std::unique_ptr<NameTags> mNameTags;
         std::unique_ptr<PartyBars> mPartyBars;
+        std::unique_ptr<FollowerBars> mFollowerBars;
         std::unique_ptr<PartyMarkers> mPartyMarkers;
         std::unique_ptr<Popups> mPopups;
         std::unique_ptr<EmoteWheel> mEmoteWheel;

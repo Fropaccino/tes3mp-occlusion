@@ -848,8 +848,9 @@ namespace MWWorld
 
             /// Teleports \a ptr to the closest reference of \a id (e.g. DivineMarker, PrisonMarker, TempleMarker)
             /// @note id must be lower case
+            /// @param teleportFollowers Whether the followers of \a ptr come along
             void teleportToClosestMarker (const MWWorld::Ptr& ptr,
-                                                  const std::string& id) override;
+                                                  const std::string& id, bool teleportFollowers = false) override;
 
             /// List all references (filtered by \a type) detected by \a ptr. The range
             /// is determined by the current magnitude of the "Detect X" magic effect belonging to \a type.

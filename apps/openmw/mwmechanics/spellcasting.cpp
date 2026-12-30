@@ -561,7 +561,7 @@ namespace MWMechanics
                     return true;
                 }
                 std::string marker = (effectId == ESM::MagicEffect::DivineIntervention) ? "divinemarker" : "templemarker";
-                MWBase::Environment::get().getWorld()->teleportToClosestMarker(target, marker);
+                MWBase::Environment::get().getWorld()->teleportToClosestMarker(target, marker, true);
                 anim->removeEffect(effectId);
                 const ESM::Static* fx = MWBase::Environment::get().getWorld()->getStore().get<ESM::Static>()
                     .search("VFX_Summon_end");
@@ -630,7 +630,7 @@ namespace MWMechanics
                 if (markedCell)
                 {
                     MWWorld::ActionTeleport action(markedCell->isExterior() ? "" : markedCell->getCell()->mName,
-                                            markedPosition, false);
+                                            markedPosition, true);
                     action.execute(target);
                     anim->removeEffect(effectId);
                 }

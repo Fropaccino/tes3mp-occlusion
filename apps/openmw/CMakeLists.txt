@@ -101,10 +101,10 @@ add_openmw_dir (mwbase
     )
 
 add_openmw_dir (mwmp Main Networking LocalSystem LocalPlayer DedicatedPlayer PlayerList LocalActor DedicatedActor ActorList
-    ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController MovementSmoother VoiceSurroundings RunningScripts HeardTopics
+    ObjectList Worldstate Cell CellController GUIController MechanicsHelper RecordHelper ScriptController MovementSmoother VoiceSurroundings RunningScripts HeardTopics Followers
     )
 
-add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection MenuContents MenuWindow WrapText TextInputDialog NameTags PartyBars PartyMarkers Popups EmoteWheel ServerItems PlayerTradeWindow InspectWindow QuestLog QuestWindow QuestTracker
+add_openmw_dir (mwmp/GUI GUIChat GUILogin PlayerMarkerCollection MenuContents MenuWindow WrapText TextInputDialog NameTags PartyBars FollowerBars PartyMarkers Popups EmoteWheel ServerItems PlayerTradeWindow InspectWindow QuestLog QuestWindow QuestTracker
     LoadingArt
     )
 
