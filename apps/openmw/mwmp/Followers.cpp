@@ -1,9 +1,12 @@
 #include "Followers.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <deque>
+#include <map>
 #include <set>
+#include <vector>
 
 #include <components/debug/debuglog.hpp>
 #include <components/esm/loadcell.hpp>
@@ -14,18 +17,25 @@
 
 #include "../mwmechanics/creaturestats.hpp"
 
+#include "../mwphysics/collisiontype.hpp"
+#include "../mwphysics/raycasting.hpp"
+
 #include "../mwworld/actionteleport.hpp"
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 
 #include "CellController.hpp"
+#include "DedicatedPlayer.hpp"
 #include "LocalPlayer.hpp"
 #include "Main.hpp"
+#include "PlayerList.hpp"
 
 namespace
 {
     const float sCheckInterval = 0.5f;
     const float sTooFar = 6000.f;           // cells unload from 8192 away, and actors stop walking at 7168
+    const float sLost = 2500.f;             // with this distance for a while they're stuck somewhere
+    const float sLostTime = 10.f;
     const float sStepLength = 100.f;        // between two remembered places
     const float sMaxStepDistance = 2000.f;  // places further away from the player are of no use
     const size_t sMaxSteps = 8;
@@ -51,6 +61,90 @@ namespace
             sSteps.push_front(position);
         if (sSteps.size() > sMaxSteps)
             sSteps.pop_back();
+    }
+
+    // After an arrival. It takes a few tries, because it can take a moment until this game runs the followers.
+    const float sRoomDuration = 3.f;
+    const float sRoomInterval = 0.2f;
+    const float sTooClose = 35.f;           // they can't get this close by walking
+    const float sWaist = 70.f;
+    const float sShoulders = 28.f;          // half of the room a follower needs
+    float sRoomTime = 0.f;
+    float sTimeToRoomCheck = 0.f;
+
+    bool isFree(const osg::Vec3f& place, const std::vector<osg::Vec3f>& taken)
+    {
+        for (const osg::Vec3f& other : taken)
+        {
+            const osg::Vec3f offset = place - other;
+            if (offset.x() * offset.x() + offset.y() * offset.y() < sTooClose * sTooClose && std::abs(offset.z()) < 100.f)
+                return false;
+        }
+        return true;
+    }
+
+    // A place near the player that can be reached in a straight line and has a floor
+    bool findRoom(const MWWorld::Ptr& player, const std::vector<osg::Vec3f>& taken, osg::Vec3f& place)
+    {
+        const MWPhysics::RayCastingInterface* rayCasting = MWBase::Environment::get().getWorld()->getRayCasting();
+        const osg::Vec3f origin = player.getRefData().getPosition().asVec3();
+        const osg::Vec3f waist = origin + osg::Vec3f(0.f, 0.f, sWaist);
+        const float facing = player.getRefData().getPosition().rot[2];
+
+        for (float distance : { 100.f, 170.f, 65.f })
+        {
+            // First out of the player's sight, straight ahead last
+            for (float angle : { 135.f, -135.f, 180.f, 90.f, -90.f, 45.f, -45.f, 0.f })
+            {
+                const float direction = facing + osg::DegreesToRadians(angle);
+                const osg::Vec3f target = waist
+                    + osg::Vec3f(std::sin(direction) * distance, std::cos(direction) * distance, 0.f);
+                if (rayCasting->castSphere(waist, target, sShoulders).mHit)
+                    continue;
+                const MWPhysics::RayCastingResult floor = rayCasting->castRay(target,
+                    target - osg::Vec3f(0.f, 0.f, sWaist + 60.f), player, std::vector<MWWorld::Ptr>(),
+                    MWPhysics::CollisionType_World | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_Door);
+                if (!floor.mHit || !isFree(floor.mHitPos, taken))
+                    continue;
+                place = floor.mHitPos + osg::Vec3f(0.f, 0.f, 2.f);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void makeRoom(const MWWorld::Ptr& player)
+    {
+        MWBase::World* world = MWBase::Environment::get().getWorld();
+        if (player.isEmpty() || !player.isInCell() || !player.getRefData().getBaseNode())
+            return;
+
+        std::set<MWWorld::Ptr> followers;
+        MWWorld::ActionTeleport::getFollowers(player, followers);
+
+        std::vector<osg::Vec3f> taken { player.getRefData().getPosition().asVec3() };
+        std::vector<MWWorld::Ptr> tooClose;
+        for (const MWWorld::Ptr& follower : followers)
+        {
+            if (!follower.isInCell() || (follower.getCell() != player.getCell()
+                && !(follower.getCell()->isExterior() && player.getCell()->isExterior())))
+                continue;
+
+            const osg::Vec3f position = follower.getRefData().getPosition().asVec3();
+            if (isFree(position, taken))
+                taken.push_back(position);
+            else if (follower.getRefData().isEnabled() && mwmp::Main::get().getCellController()->isLocalActor(follower))
+                tooClose.push_back(follower);
+        }
+
+        for (const MWWorld::Ptr& follower : tooClose)
+        {
+            osg::Vec3f place;
+            if (!findRoom(player, taken, place))
+                return;
+            taken.push_back(place);
+            world->moveObject(follower, place.x(), place.y(), place.z());
+        }
     }
 }
 
@@ -93,8 +187,25 @@ void mwmp::Followers::travel(const std::string& destination)
     MWWorld::ActionTeleport(cellName, position, true).execute(world->getPlayerPtr());
 }
 
+void mwmp::Followers::makeRoomSoon()
+{
+    sRoomTime = sRoomDuration;
+    sTimeToRoomCheck = sRoomInterval;
+}
+
 void mwmp::Followers::update(float dt)
 {
+    if (sRoomTime > 0.f)
+    {
+        sRoomTime -= dt;
+        sTimeToRoomCheck -= dt;
+        if (sTimeToRoomCheck <= 0.f)
+        {
+            sTimeToRoomCheck = sRoomInterval;
+            makeRoom(MWBase::Environment::get().getWorld()->getPlayerPtr());
+        }
+    }
+
     static float timeToCheck = 0.f;
     timeToCheck -= dt;
     if (timeToCheck > 0.f)
@@ -104,8 +215,12 @@ void mwmp::Followers::update(float dt)
     const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
     if (!player.isInCell())
         return;
+
+    // Followers of someone else who arrived here, if this game runs them
+    PlayerList::forEach([] (const RakNet::RakNetGUID&, DedicatedPlayer& other) { makeRoom(other.getPtr()); });
+
     rememberSteps(player);
-    if (sSteps.empty() || !player.getCell()->isExterior() || player.getClass().getCreatureStats(player).isDead())
+    if (sSteps.empty() || player.getClass().getCreatureStats(player).isDead())
         return;
 
     std::set<MWWorld::Ptr> followers;
@@ -113,12 +228,26 @@ void mwmp::Followers::update(float dt)
 
     const osg::Vec3f playerPosition = player.getRefData().getPosition().asVec3();
     CellController* cellController = Main::get().getCellController();
+    static std::map<int, float> timeAway; // by actor id
+    std::map<int, float> stillAway;
     size_t step = 0;
     for (const MWWorld::Ptr& follower : followers)
     {
-        if (!follower.isInCell() || !follower.getCell()->isExterior() || !follower.getRefData().isEnabled()
-            || (follower.getRefData().getPosition().asVec3() - playerPosition).length2() < sTooFar * sTooFar)
+        const bool isOutdoors = player.getCell()->isExterior();
+        if (!follower.isInCell() || !follower.getRefData().isEnabled()
+            || (follower.getCell() != player.getCell() && !(isOutdoors && follower.getCell()->isExterior())))
             continue;
+
+        const float distance2 = (follower.getRefData().getPosition().asVec3() - playerPosition).length2();
+        MWMechanics::CreatureStats& stats = follower.getClass().getCreatureStats(follower);
+        if (distance2 < sLost * sLost || (distance2 < sTooFar * sTooFar && stats.getAiSequence().isInCombat()))
+            continue;
+        const float time = timeAway[stats.getActorId()] + sCheckInterval;
+        if (distance2 < sTooFar * sTooFar && time < sLostTime)
+        {
+            stillAway[stats.getActorId()] = time;
+            continue;
+        }
 
         // Not right at the player if there is a place a few steps back
         step = std::min(step + 1, sSteps.size() - 1);
@@ -133,9 +262,12 @@ void mwmp::Followers::update(float dt)
         int cellX, cellY;
         MWBase::Environment::get().getWorld()->positionToIndex(place.x(), place.y(), cellX, cellY);
         const ESM::Cell* cell = follower.getCell()->getCell();
-        if (!cellController->isLocalActor(follower) && cell->getGridX() == cellX && cell->getGridY() == cellY)
+        if (!cellController->isLocalActor(follower)
+            && (!isOutdoors || (cell->getGridX() == cellX && cell->getGridY() == cellY)))
             continue;
 
-        MWWorld::ActionTeleport("", position, false).bringFollower(follower);
+        MWWorld::ActionTeleport(isOutdoors ? std::string() : cell->mName, position, false).bringFollower(follower);
+        makeRoomSoon();
     }
+    timeAway.swap(stillAway);
 }

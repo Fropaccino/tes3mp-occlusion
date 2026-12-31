@@ -11,6 +11,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ActorList.hpp"
 #include "../mwmp/CellController.hpp"
+#include "../mwmp/Followers.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
 /*
     End of tes3mp addition
@@ -50,6 +51,9 @@ namespace MWWorld
 
     void ActionTeleport::executeImp (const Ptr& actor)
     {
+        if (mTeleportFollowers && actor == MWBase::Environment::get().getWorld()->getPlayerPtr())
+            mwmp::Followers::makeRoomSoon();
+
         if (mTeleportFollowers)
         {
             // Find any NPCs that are following the actor and teleport them with him
