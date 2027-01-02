@@ -613,9 +613,14 @@ namespace MWWorld
 
         // Load cells
         std::vector<CellStore*> loadedCells;
-        mLoadingGrid = true;
-        const auto stopLoadingGrid = [this] (void*) { mLoadingGrid = false; }; // also when a cell throws
-        std::unique_ptr<void, decltype(stopLoadingGrid)> loadingGrid(this, stopLoadingGrid);
+        struct LoadingGrid // ends also when a cell throws
+        {
+            bool& mFlag;
+            explicit LoadingGrid(bool& flag) : mFlag(flag) { mFlag = true; }
+            ~LoadingGrid() { mFlag = false; }
+        };
+        {
+        LoadingGrid loadingGrid(mLoadingGrid);
         for (const auto& cellPosition : cellsPositionsToLoad)
         {
             const auto x = cellPosition.first;
@@ -642,7 +647,7 @@ namespace MWWorld
                 loadedCells.push_back(cell);
             }
         }
-        loadingGrid.reset();
+        }
 
         for (CellStore* cell : loadedCells)
         {
