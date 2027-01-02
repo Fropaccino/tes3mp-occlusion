@@ -839,7 +839,7 @@ namespace MWPhysics
             // Actors at the edge of the loaded cells stay put instead of falling through a floor that isn't there yet
             if (physicActor->isWaitingForFloor() || !physicActor->getOnGround())
             {
-                const bool waiting = waitsForFloor(ptr, physicActor->getPosition());
+                const bool waiting = waitsForFloor(physicActor->getPtr(), physicActor->getPosition());
                 physicActor->setWaitingForFloor(waiting);
                 if (waiting)
                 {
