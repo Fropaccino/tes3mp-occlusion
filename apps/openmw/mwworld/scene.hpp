@@ -91,6 +91,8 @@ namespace MWWorld
 
             std::set<ESM::RefNum> mPagedRefs;
 
+            bool mLoadingGrid = false; // actors are put on the ground once the whole grid is there
+
             void insertCell (CellStore &cell, Loading::Listener* loadingListener, bool test = false);
             osg::Vec2i mCurrentGridCenter;
 

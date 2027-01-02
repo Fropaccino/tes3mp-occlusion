@@ -25,12 +25,25 @@
 #include <components/esm/loadgmst.hpp>
 #include <components/sceneutil/positionattitudetransform.hpp>
 #include <components/sceneutil/unrefqueue.hpp>
+#include <components/misc/constants.hpp>
 #include <components/misc/convert.hpp>
 
 #include <components/nifosg/particle.hpp> // FindRecIndexVisitor
 
 #include "../mwbase/world.hpp"
 #include "../mwbase/environment.hpp"
+
+/*
+    Start of tes3mp addition
+
+    Include additional headers for multiplayer purposes
+*/
+#include "../mwmp/Main.hpp"
+#include "../mwmp/CellController.hpp"
+#include "../mwmp/PlayerList.hpp"
+/*
+    End of tes3mp addition
+*/
 
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/actorutil.hpp"
@@ -465,6 +478,43 @@ namespace MWPhysics
         return MovementSolver::traceDown(ptr, position, found->second.get(), mCollisionWorld.get(), maxHeight);
     }
 
+    bool PhysicsSystem::waitsForFloor(const MWWorld::Ptr &ptr, const osg::Vec3f& position)
+    {
+        // The pivot of a big object can be this far from the floor it makes
+        constexpr float reach = Constants::CellSizeInUnits / 2;
+        // Anything closer than this is an ordinary step down
+        constexpr float maxStep = 40.f;
+
+        const auto found = mActors.find(ptr);
+        if (found == mActors.end() || !ptr.isInCell() || !ptr.getCell()->isExterior())
+            return false;
+
+        Actor& actor = *found->second;
+        if (ptr == MWMechanics::getPlayer() || !actor.getCollisionMode())
+            return false;
+
+        // Every loaded exterior cell has a height field
+        const auto toCell = [] (float value) { return static_cast<int>(std::floor(value / Constants::CellSizeInUnits)); };
+        bool allLoaded = true;
+        for (int x = toCell(position.x() - reach); allLoaded && x <= toCell(position.x() + reach); ++x)
+            for (int y = toCell(position.y() - reach); allLoaded && y <= toCell(position.y() + reach); ++y)
+                allLoaded = getHeightField(x, y) != nullptr;
+        if (allLoaded)
+            return false;
+
+        const MWBase::World *world = MWBase::Environment::get().getWorld();
+        if (world->isFlying(ptr) || world->isSwimming(ptr))
+            return false;
+
+        // Other players' games decide where these are
+        if (mwmp::PlayerList::isDedicatedPlayer(ptr) || mwmp::Main::get().getCellController()->isDedicatedActor(ptr))
+            return false;
+
+        mTaskScheduler->waitForWorkers();
+        traceDown(ptr, position, maxStep);
+        return !actor.getOnGround();
+    }
+
     void PhysicsSystem::addHeightField (const float* heights, int x, int y, float triSize, float sqrtVerts, float minH, float maxH, const osg::Object* holdObject)
     {
         mHeightFields[std::make_pair(x,y)] = osg::ref_ptr<HeightField>(new HeightField(heights, x, y, triSize, sqrtVerts, minH, maxH, holdObject, mTaskScheduler.get()));
@@ -786,6 +836,20 @@ namespace MWPhysics
         const MWBase::World *world = MWBase::Environment::get().getWorld();
         for (const auto& [ptr, physicActor] : mActors)
         {
+            // Actors at the edge of the loaded cells stay put instead of falling through a floor that isn't there yet
+            if (physicActor->isWaitingForFloor() || !physicActor->getOnGround())
+            {
+                const bool waiting = waitsForFloor(ptr, physicActor->getPosition());
+                physicActor->setWaitingForFloor(waiting);
+                if (waiting)
+                {
+                    physicActor->setOnGround(true); // no falling animation
+                    physicActor->setInertialForce(osg::Vec3f());
+                    physicActor->setVelocity(osg::Vec3f());
+                    continue;
+                }
+            }
+
             float waterlevel = -std::numeric_limits<float>::max();
             const MWWorld::CellStore *cell = ptr.getCell();
             if(cell->getCell()->hasWater())

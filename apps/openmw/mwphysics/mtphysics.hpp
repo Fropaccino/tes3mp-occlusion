@@ -56,6 +56,9 @@ namespace MWPhysics
             bool getLineOfSight(const std::weak_ptr<Actor>& actor1, const std::weak_ptr<Actor>& actor2);
             void debugDraw();
 
+            /// Lets a running background simulation finish, so that the collision world can be used
+            void waitForWorkers();
+
         private:
             void syncComputation();
             void worker();
@@ -69,7 +72,6 @@ namespace MWPhysics
             void afterPreStep();
             void afterPostStep();
             void afterPostSim();
-            void waitForWorkers();
             void countQuery(osg::Timer_t start) const;
 
             std::unique_ptr<WorldFrameData> mWorldFrameData;

@@ -612,6 +612,10 @@ namespace MWWorld
             });
 
         // Load cells
+        std::vector<CellStore*> loadedCells;
+        mLoadingGrid = true;
+        const auto stopLoadingGrid = [this] (void*) { mLoadingGrid = false; }; // also when a cell throws
+        std::unique_ptr<void, decltype(stopLoadingGrid)> loadingGrid(this, stopLoadingGrid);
         for (const auto& cellPosition : cellsPositionsToLoad)
         {
             const auto x = cellPosition.first;
@@ -635,7 +639,15 @@ namespace MWWorld
                 CellStore *cell = MWBase::Environment::get().getWorld()->getExterior(x, y);
 
                 loadCell (cell, loadingListener, changeEvent);
+                loadedCells.push_back(cell);
             }
+        }
+        loadingGrid.reset();
+
+        for (CellStore* cell : loadedCells)
+        {
+            PositionVisitor posVisitor;
+            cell->forEach (posVisitor);
         }
 
         /*
@@ -942,8 +954,12 @@ namespace MWWorld
         insertVisitor.insert([&] (const MWWorld::Ptr& ptr) { addObject(ptr, *mPhysics, mNavigator); });
 
         // do adjustPosition (snapping actors to ground) after objects are loaded, so we don't depend on the loading order
-        PositionVisitor posVisitor;
-        cell.forEach (posVisitor);
+        // (a whole grid of cells does this at the end, because a floor can belong to the next cell)
+        if (!mLoadingGrid)
+        {
+            PositionVisitor posVisitor;
+            cell.forEach (posVisitor);
+        }
     }
 
     void Scene::addObjectToScene (const Ptr& ptr)
