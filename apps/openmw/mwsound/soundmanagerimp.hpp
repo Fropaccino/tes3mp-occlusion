@@ -140,6 +140,15 @@ namespace MWSound
         ///< Stop the given object from playing given sound buffer.
 
     public:
+        /// Sounds playing right now, for the "Speed:" lines in the log
+        std::size_t countSounds() const
+        {
+            std::size_t count = mActiveSaySounds.size() + mActiveTracks.size();
+            for (const auto& sounds : mActiveSounds)
+                count += sounds.second.size();
+            return count;
+        }
+
         SoundManager(const VFS::Manager* vfs, bool useSound);
         ~SoundManager() override;
 

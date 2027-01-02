@@ -300,6 +300,8 @@ namespace
                             << MWMechanics::ActorTimes::sSums[i] / MWMechanics::ActorTimes::sFrames * 1000;
                     out << std::setprecision(1);
                 }
+                if (const auto* sounds = dynamic_cast<const MWSound::SoundManager*>(MWBase::Environment::get().getSoundManager()))
+                    out << ", sounds " << sounds->countSounds();
                 out << ". View distance " << Settings::Manager::getFloat("viewing distance", "Camera")
                     << ", occlusion " << Settings::Manager::getBool("occlusion culling", "Camera");
                 if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_Running)
