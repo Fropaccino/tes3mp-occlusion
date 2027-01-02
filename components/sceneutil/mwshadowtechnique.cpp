@@ -24,7 +24,10 @@
 #include <osg/io_utils>
 #include <osg/Depth>
 
+#include <algorithm>
+#include <cmath>
 #include <sstream>
+#include <string>
 #include "shadowsbin.hpp"
 
 namespace {
@@ -629,7 +632,7 @@ void MWShadowTechnique::ShadowData::releaseGLObjects(osg::State* state) const
 //
 // Frustum
 //
-MWShadowTechnique::Frustum::Frustum(osgUtil::CullVisitor* cv, double minZNear, double maxZFar):
+MWShadowTechnique::Frustum::Frustum(osgUtil::CullVisitor* cv, double minZNear, double maxZFar, double extraAngle):
     corners(8),
     faces(6),
     edges(12)
@@ -648,6 +651,16 @@ MWShadowTechnique::Frustum::Frustum(osgUtil::CullVisitor* cv, double minZNear, d
 
         OSG_INFO<<"zNear = "<<zNear<<", zFar = "<<zFar<<std::endl;
         OSG_INFO<<"Projection matrix after clamping "<<projectionMatrix<<std::endl;
+    }
+
+    if (extraAngle > 0.0 && projectionMatrix(2,3) != 0.0)
+    {
+        // projectionMatrix(0,0) and (1,1) are 1/tan of half the field of view
+        auto widen = [extraAngle] (double cotangent)
+        {
+            return std::min(1.0, 1.0 / (std::tan(std::min(std::atan(1.0 / cotangent) + extraAngle, 1.5)) * cotangent));
+        };
+        projectionMatrix.postMultScale(osg::Vec3d(widen(projectionMatrix(0,0)), widen(projectionMatrix(1,1)), 1.0));
     }
 
     corners[0].set(-1.0,-1.0,-1.0);
@@ -868,6 +881,11 @@ void SceneUtil::MWShadowTechnique::setShadowFadeStart(float shadowFadeStart)
     _shadowFadeStart = shadowFadeStart;
 }
 
+void SceneUtil::MWShadowTechnique::setReuseFarShadowMaps(bool reuse)
+{
+    _reuseFarShadowMaps = reuse;
+}
+
 void SceneUtil::MWShadowTechnique::enableFrontFaceCulling()
 {
     _useFrontFaceCulling = true;
@@ -1041,7 +1059,22 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
     // Workaround for absurdly huge viewing distances where OSG would otherwise push the near plane out.
     cv.setNearFarRatio(minZNear / maxZFar);
 
-    Frustum frustum(&cv, minZNear, maxZFar);
+    // Far shadow maps take turns: one drawn in this frame is used again in the next one, where the view may have moved on.
+    // To still cover the edges of the screen then, they get a slightly wider view, by as much as the view turned just now.
+    const unsigned int frameNumber = cv.getFrameStamp() ? cv.getFrameStamp()->getFrameNumber() : 0;
+    const osg::Matrixd viewToWorld = osg::Matrixd::inverse(*cv.getModelViewMatrix());
+    const double turned = std::acos(osg::clampBetween(
+        osg::Matrixd::transform3x3(osg::Vec3d(0,0,-1), viewToWorld) * osg::Matrixd::transform3x3(osg::Vec3d(0,0,-1), _lastViewToWorld), -1.0, 1.0));
+    const double moved = (viewToWorld.getTrans() - _lastViewToWorld.getTrans()).length();
+    const bool steadyView = _reuseFarShadowMaps && _lastCamera == cv.getCurrentCamera() && _lastFrameNumber + 1 == frameNumber
+        && turned < osg::DegreesToRadians(8.0) && moved < 100.0;
+    // A redraw in the same frame (another camera sharing this scene) never matches the check above
+    _lastCamera = cv.getCurrentCamera();
+    _lastFrameNumber = frameNumber;
+    _lastViewToWorld = viewToWorld;
+    const double extraAngle = steadyView ? turned * 1.5 + moved * 1.5 / 1000.0 : 0.0;
+
+    Frustum frustum(&cv, minZNear, maxZFar, extraAngle);
     if (_debugHud)
     {
         osg::ref_ptr<osg::Vec3Array> vertexArray = new osg::Vec3Array();
@@ -1233,6 +1266,27 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
             }
 
             osg::ref_ptr<osg::Camera> camera = sd->_camera;
+            sd->_shownTexture = sd->_texture;
+
+            if (_drawnMaps.size() <= sm_i)
+                _drawnMaps.resize(sm_i + 1);
+            DrawnMap& drawn = _drawnMaps[sm_i];
+            if (steadyView && sm_i > 0 && (sm_i + frameNumber) % 2 == 1 && textureUnit < 8 && pll.size() == 1
+                && drawn.mData && drawn.mFrameNumber + 1 == frameNumber
+                && drawn.mLightDir * pl.lightDir > 0.9999)
+            {
+                // Show the map of the previous frame again, from where the view is now. It may belong to the other cull
+                // visitor: its camera and texture stay as they are until that one draws the next map, after this frame.
+                sd->_shownTexture = drawn.mData->_texture;
+                setValidRegion(cv, sm_i, drawn.mWorldToRegion);
+                assignTexGenSettings(&cv, drawn.mData->_camera.get(), textureUnit, sd->_texgen.get());
+                pl.textureUnits.push_back(textureUnit);
+                sd->_textureUnit = textureUnit;
+                sdl.push_back(sd);
+                ++textureUnit;
+                ++numValidShadows;
+                continue;
+            }
 
             camera->setProjectionMatrix(projectionMatrix);
             camera->setViewMatrix(viewMatrix);
@@ -1384,26 +1438,8 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
 
             if (!orthographicViewFrustum && settings->getShadowMapProjectionHint()==ShadowSettings::PERSPECTIVE_SHADOW_MAP)
             {
-                {
-                    osg::Matrix validRegionMatrix = cv.getCurrentCamera()->getInverseViewMatrix() *  camera->getViewMatrix() * camera->getProjectionMatrix();
-
-                    std::string validRegionUniformName = "validRegionMatrix" + std::to_string(sm_i);
-                    osg::ref_ptr<osg::Uniform> validRegionUniform;
-
-                    for (auto uniform : _uniforms[cv.getTraversalNumber() % 2])
-                    {
-                        if (uniform->getName() == validRegionUniformName)
-                            validRegionUniform = uniform;
-                    }
-
-                    if (!validRegionUniform)
-                    {
-                        validRegionUniform = new osg::Uniform(osg::Uniform::FLOAT_MAT4, validRegionUniformName);
-                        _uniforms[cv.getTraversalNumber() % 2].push_back(validRegionUniform);
-                    }
-
-                    validRegionUniform->set(validRegionMatrix);
-                }
+                drawn.mWorldToRegion = camera->getViewMatrix() * camera->getProjectionMatrix();
+                setValidRegion(cv, sm_i, drawn.mWorldToRegion);
 
                 if (settings->getMultipleShadowMapHint() == ShadowSettings::CASCADED)
                     adjustPerspectiveShadowMapCameraSettings(vdsmCallback->getRenderStage(), frustum, pl, camera.get(), cascaseNear, cascadeFar);
@@ -1414,6 +1450,10 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
                     vdsmCallback->getProjectionMatrix()->set(camera->getProjectionMatrix());
                 }
             }
+
+            drawn.mData = sd;
+            drawn.mFrameNumber = frameNumber;
+            drawn.mLightDir = pl.lightDir;
 
             // 4.4 compute main scene graph TexGen + uniform settings + setup state
             //
@@ -1449,6 +1489,24 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
     }
 
     // OSG_NOTICE<<"End of shadow setup Projection matrix "<<*cv.getProjectionMatrix()<<std::endl;
+}
+
+void MWShadowTechnique::setValidRegion(osgUtil::CullVisitor& cv, unsigned int shadowMap, const osg::Matrixd& worldToRegion)
+{
+    const osg::Matrixf validRegionMatrix = cv.getCurrentCamera()->getInverseViewMatrix() * worldToRegion;
+    const std::string name = "validRegionMatrix" + std::to_string(shadowMap);
+    Uniforms& uniforms = _uniforms[cv.getTraversalNumber() % 2];
+    for (const auto& uniform : uniforms)
+    {
+        if (uniform->getName() == name)
+        {
+            uniform->set(validRegionMatrix);
+            return;
+        }
+    }
+    osg::ref_ptr<osg::Uniform> uniform = new osg::Uniform(osg::Uniform::FLOAT_MAT4, name);
+    uniform->set(validRegionMatrix);
+    uniforms.push_back(uniform);
 }
 
 bool MWShadowTechnique::selectActiveLights(osgUtil::CullVisitor* cv, ViewDependentData* vdd) const
@@ -3085,7 +3143,7 @@ osg::StateSet* MWShadowTechnique::prepareStateSetForRenderingShadow(ViewDependen
 
         OSG_INFO<<"   ShadowData for "<<sd._textureUnit<<std::endl;
 
-        stateset->setTextureAttributeAndModes(sd._textureUnit, sd._texture.get(), shadowMapModeValue);
+        stateset->setTextureAttributeAndModes(sd._textureUnit, sd._shownTexture.get(), shadowMapModeValue);
 
         stateset->setTextureMode(sd._textureUnit,GL_TEXTURE_GEN_S,osg::StateAttribute::ON);
         stateset->setTextureMode(sd._textureUnit,GL_TEXTURE_GEN_T,osg::StateAttribute::ON);

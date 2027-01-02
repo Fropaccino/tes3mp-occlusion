@@ -81,6 +81,9 @@ namespace SceneUtil {
 
         virtual void setShadowFadeStart(float shadowFadeStart);
 
+        /// Draw every shadow map but the nearest one only every other frame.
+        void setReuseFarShadowMaps(bool reuse);
+
         virtual void enableFrontFaceCulling();
 
         virtual void disableFrontFaceCulling();
@@ -117,7 +120,8 @@ namespace SceneUtil {
 
         struct Frustum
         {
-            Frustum(osgUtil::CullVisitor* cv, double minZNear, double maxZFar);
+            /// @param extraAngle added to half the field of view, in radians
+            Frustum(osgUtil::CullVisitor* cv, double minZNear, double maxZFar, double extraAngle);
 
             osg::Matrixd projectionMatrix;
             osg::Matrixd modelViewMatrix;
@@ -174,6 +178,7 @@ namespace SceneUtil {
 
             unsigned int                        _textureUnit;
             osg::ref_ptr<osg::Texture2D>        _texture;
+            osg::ref_ptr<osg::Texture2D>        _shownTexture; // _texture, or the one of the previous frame
             osg::ref_ptr<osg::TexGen>           _texgen;
             osg::ref_ptr<osg::Camera>           _camera;
         };
@@ -252,6 +257,22 @@ namespace SceneUtil {
         typedef std::vector< osg::ref_ptr<osg::Uniform> > Uniforms;
         std::array<Uniforms, 2>                 _uniforms;
         osg::ref_ptr<osg::Program>              _program;
+
+        struct DrawnMap
+        {
+            osg::ref_ptr<ShadowData>            mData;
+            osg::Matrixd                        mWorldToRegion;
+            osg::Vec3d                          mLightDir;
+            unsigned int                        mFrameNumber = 0;
+        };
+
+        void setValidRegion(osgUtil::CullVisitor& cv, unsigned int shadowMap, const osg::Matrixd& worldToRegion);
+
+        bool                                    _reuseFarShadowMaps = false;
+        std::vector<DrawnMap>                   _drawnMaps; // the newest of each shadow map, whichever cull visitor drew it
+        const osg::Camera*                      _lastCamera = nullptr;
+        unsigned int                            _lastFrameNumber = 0;
+        osg::Matrixd                            _lastViewToWorld;
 
         bool                                    _enableShadows;
         bool                                    mSetDummyStateWhenDisabled;

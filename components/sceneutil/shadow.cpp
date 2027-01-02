@@ -54,6 +54,8 @@ namespace SceneUtil
 
         mShadowTechnique->setPolygonOffset(Settings::Manager::getFloat("polygon offset factor", "Shadows"), Settings::Manager::getFloat("polygon offset units", "Shadows"));
 
+        mShadowTechnique->setReuseFarShadowMaps(Settings::Manager::getBool("far shadows every other frame", "Shadows"));
+
         if (Settings::Manager::getBool("use front face culling", "Shadows"))
             mShadowTechnique->enableFrontFaceCulling();
         else
