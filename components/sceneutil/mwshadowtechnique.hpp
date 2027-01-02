@@ -81,6 +81,12 @@ namespace SceneUtil {
 
         virtual void setShadowFadeStart(float shadowFadeStart);
 
+        // Test build only. Mode 0: every map every frame, 1: every map every other frame, 2: all but the nearest one
+        inline static int sTestMode = 2;
+        enum { T_Main, T_Bounds, T_Near, T_Far, T_Count };
+        inline static double sTestTimes[T_Count] = {};
+        inline static int sTestFrames = 0;
+
         /// Draw every shadow map but the nearest one only every other frame.
         void setReuseFarShadowMaps(bool reuse);
 

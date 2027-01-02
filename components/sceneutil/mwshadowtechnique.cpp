@@ -23,6 +23,7 @@
 #include <osg/Geometry>
 #include <osg/io_utils>
 #include <osg/Depth>
+#include <osg/Timer>
 
 #include <algorithm>
 #include <cmath>
@@ -1038,7 +1039,10 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
     shadowReceiverStateSet->clear();
     cv.pushStateSet(shadowReceiverStateSet);
 
+    osg::ElapsedTime testTimer;
     cullShadowReceivingScene(&cv);
+    sTestTimes[T_Main] += testTimer.elapsedTime_m();
+    ++sTestFrames;
 
     cv.popStateSet();
 
@@ -1066,7 +1070,7 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
     const double turned = std::acos(osg::clampBetween(
         osg::Matrixd::transform3x3(osg::Vec3d(0,0,-1), viewToWorld) * osg::Matrixd::transform3x3(osg::Vec3d(0,0,-1), _lastViewToWorld), -1.0, 1.0));
     const double moved = (viewToWorld.getTrans() - _lastViewToWorld.getTrans()).length();
-    const bool steadyView = _reuseFarShadowMaps && _lastCamera == cv.getCurrentCamera() && _lastFrameNumber + 1 == frameNumber
+    const bool steadyView = sTestMode != 0 && _lastCamera == cv.getCurrentCamera() && _lastFrameNumber + 1 == frameNumber
         && turned < osg::DegreesToRadians(8.0) && moved < 100.0;
     // A redraw in the same frame (another camera sharing this scene) never matches the check above
     _lastCamera = cv.getCurrentCamera();
@@ -1166,7 +1170,9 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
             cs.setFrustum(local_polytope);
             clsb.pushCullingSet();
 
+            testTimer.reset();
             _shadowedScene->accept(clsb);
+            sTestTimes[T_Bounds] += testTimer.elapsedTime_m();
 
             // OSG_NOTICE<<"Extents of LightSpace "<<clsb._bb.xMin()<<", "<<clsb._bb.xMax()<<", "<<clsb._bb.yMin()<<", "<<clsb._bb.yMax()<<", "<<clsb._bb.zMin()<<", "<<clsb._bb.zMax()<<std::endl;
             // OSG_NOTICE<<"  time "<<timer.elapsedTime_m()<<"ms, mask = "<<std::hex<<_shadowedScene->getCastsShadowTraversalMask()<<std::endl;
@@ -1271,7 +1277,7 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
             if (_drawnMaps.size() <= sm_i)
                 _drawnMaps.resize(sm_i + 1);
             DrawnMap& drawn = _drawnMaps[sm_i];
-            if (steadyView && sm_i > 0 && (sm_i + frameNumber) % 2 == 1 && textureUnit < 8 && pll.size() == 1
+            if (steadyView && (sm_i > 0 || sTestMode == 1) && (sm_i + frameNumber) % 2 == 1 && textureUnit < 8 && pll.size() == 1
                 && drawn.mData && drawn.mFrameNumber + 1 == frameNumber
                 && drawn.mLightDir * pl.lightDir > 0.9999)
             {
@@ -1432,7 +1438,9 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
 
             cv.pushStateSet(_shadowCastingStateSet.get());
 
+            testTimer.reset();
             cullShadowCastingScene(&cv, camera.get());
+            sTestTimes[sm_i == 0 ? T_Near : T_Far] += testTimer.elapsedTime_m();
 
             cv.popStateSet();
 

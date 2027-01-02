@@ -77,6 +77,10 @@
 #include "mwdialogue/journalimp.hpp"
 #include "mwdialogue/scripttest.hpp"
 
+#include <components/sceneutil/mwshadowtechnique.hpp>
+#include <fstream>
+#include <atomic>
+
 #include "mwmechanics/mechanicsmanagerimp.hpp"
 
 #include "mwstate/statemanagerimp.hpp"
@@ -213,6 +217,61 @@ namespace
             osg::Stats& mStats;
     };
 
+    /// Test build only: shadowtest.txt next to the exe = "mode spin dump dt": shadow mode (-1 takes turns), degrees the
+    /// player turns per frame, frames to write as pictures, length of a frame in seconds (0 = real)
+    struct ShadowTest
+    {
+        int mMode = 2;
+        float mSpin = 0;
+        double mDt = 0;
+        int mCounter = 0;
+
+        struct Dump : public osg::Camera::DrawCallback
+        {
+            mutable std::atomic<int> mLeft {0};
+            mutable int mNumber = 0;
+            void operator()(osg::RenderInfo& info) const override
+            {
+                if (mLeft <= 0)
+                    return;
+                --mLeft;
+                const osg::Viewport* const view = info.getCurrentCamera()->getViewport();
+                const int w = view->width(), h = view->height();
+                std::vector<char> data(w * h * 3);
+                glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, data.data());
+                std::ofstream out("dump" + std::to_string(1000 + mNumber++) + ".ppm", std::ios::binary);
+                out << "P6 " << w << ' ' << h << " 255\n";
+                out.write(data.data(), data.size());
+            }
+        };
+        osg::ref_ptr<Dump> mDump = new Dump;
+
+        void frame()
+        {
+            if (++mCounter % 10 == 0)
+            {
+                std::ifstream in("shadowtest.txt");
+                int dump = 0;
+                if (in >> mMode >> mSpin >> dump >> mDt)
+                {
+                    in.close();
+                    std::remove("shadowtest.txt");
+                    if (mMode >= 0)
+                        SceneUtil::MWShadowTechnique::sTestMode = mMode;
+                    mDump->mLeft = dump;
+                }
+            }
+            if (mSpin != 0 && MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_Running)
+            {
+                const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+                const float* const rot = player.getRefData().getPosition().rot;
+                MWBase::Environment::get().getWorld()->rotateObject(player, rot[0], rot[1], rot[2] + osg::DegreesToRadians(mSpin));
+            }
+        }
+    };
+    ShadowTest sShadowTest;
+
     /// Writes to the log what the time is spent on: every 5 seconds while the game runs below 30 FPS,
     /// otherwise once a minute for comparison.
     class SlowFrameLog
@@ -260,10 +319,18 @@ namespace
                 if (window < 5)
                     return;
                 const double fps = mFrames / window;
-                if (fps < 30 || now - mLastReport > std::chrono::minutes(1))
+                if (fps < 1000 || now - mLastReport > std::chrono::minutes(1))
                 {
                     report(fps);
                     mLastReport = now;
+                }
+                {
+                    using Shadows = SceneUtil::MWShadowTechnique;
+                    if (sShadowTest.mMode < 0)
+                        Shadows::sTestMode = (Shadows::sTestMode + 1) % 3;
+                    for (double& time : Shadows::sTestTimes)
+                        time = 0;
+                    Shadows::sTestFrames = 0;
                 }
                 mStart = now;
                 mFrames = 0;
@@ -288,6 +355,13 @@ namespace
                 for (std::size_t i = 0; i < sValues.size(); ++i)
                     if (mCounts[i] != 0)
                         out << ' ' << sValues[i].mLabel << ' ' << mSums[i] / mCounts[i] * sValues[i].mScale;
+                using Shadows = SceneUtil::MWShadowTechnique;
+                if (Shadows::sTestFrames != 0)
+                {
+                    out << std::setprecision(2) << ". SHADOWS " << Shadows::sTestMode << " main " << Shadows::sTestTimes[0] / Shadows::sTestFrames
+                        << " bounds " << Shadows::sTestTimes[1] / Shadows::sTestFrames << " near " << Shadows::sTestTimes[2] / Shadows::sTestFrames
+                        << " far " << Shadows::sTestTimes[3] / Shadows::sTestFrames << std::setprecision(1);
+                }
                 out << ". View distance " << Settings::Manager::getFloat("viewing distance", "Camera")
                     << ", occlusion " << Settings::Manager::getBool("occlusion culling", "Camera");
                 if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_Running)
@@ -1217,15 +1291,19 @@ void OMW::Engine::go()
 
     // Start the main rendering loop
     SlowFrameLog slowFrameLog(*mViewer);
+    mViewer->getCamera()->setFinalDrawCallback(sShadowTest.mDump);
     double simulationTime = 0.0;
     Misc::FrameRateLimiter frameRateLimiter = Misc::makeFrameRateLimiter(mEnvironment.getFrameRateLimit());
     const std::chrono::steady_clock::duration maxSimulationInterval(std::chrono::milliseconds(200));
     while (!mViewer->done() && !mEnvironment.getStateManager()->hasQuitRequest())
     {
-        const double dt = std::chrono::duration_cast<std::chrono::duration<double>>(std::min(
+        double dt = std::chrono::duration_cast<std::chrono::duration<double>>(std::min(
             frameRateLimiter.getLastFrameDuration(),
             maxSimulationInterval
         )).count();
+        sShadowTest.frame();
+        if (sShadowTest.mDt > 0)
+            dt = sShadowTest.mDt;
 
         mViewer->advance(simulationTime);
 
