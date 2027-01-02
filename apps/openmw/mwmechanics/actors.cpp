@@ -60,6 +60,7 @@
 #include "aipursue.hpp"
 #include "aiwander.hpp"
 #include "actor.hpp"
+#include "actortimes.hpp"
 #include "summoning.hpp"
 #include "actorutil.hpp"
 #include "tickableeffects.hpp"
@@ -481,9 +482,6 @@ namespace MWMechanics
         if (!actor.getRefData().getBaseNode())
             return;
 
-        if (targetActor.getClass().getCreatureStats(targetActor).isDead())
-            return;
-
         static const float fMaxHeadTrackDistance = MWBase::Environment::get().getWorld()->getStore().get<ESM::GameSetting>()
                 .find("fMaxHeadTrackDistance")->mValue.getFloat();
         static const float fInteriorHeadTrackMult = MWBase::Environment::get().getWorld()->getStore().get<ESM::GameSetting>()
@@ -497,7 +495,11 @@ namespace MWMechanics
         const osg::Vec3f actor2Pos(targetActor.getRefData().getPosition().asVec3());
         float sqrDist = (actor1Pos - actor2Pos).length2();
 
+        // The distance comes first: it rules out nearly everybody in a crowd
         if (sqrDist > std::min(maxDistance * maxDistance, sqrHeadTrackDistance) && !inCombatOrPursue)
+            return;
+
+        if (targetActor.getClass().getCreatureStats(targetActor).isDead())
             return;
 
         // stop tracking when target is behind the actor
@@ -2113,6 +2115,9 @@ namespace MWMechanics
             */
             bool godmode = MWBase::Environment::get().getWorld()->getGodModeState();
 
+            ++ActorTimes::sFrames;
+            ActorClock clock;
+
              // AI and magic effects update
             for(PtrActorMap::iterator iter(mActors.begin()); iter != mActors.end(); ++iter)
             {
@@ -2228,6 +2233,7 @@ namespace MWMechanics
                     */
                     bool isLocalActor = mwmp::Main::get().getCellController()->isLocalActor(actor);
                     bool isDedicatedActor = mwmp::Main::get().getCellController()->isDedicatedActor(actor);
+                    clock.add(ActorTimes::Effects);
 
                     if (inProcessingRange && (aiActive || isLocalActor || isDedicatedActor))
                     {
@@ -2243,7 +2249,11 @@ namespace MWMechanics
                                 engageCombat(iter->first, it->first, cachedAllies, it->first == player);
                             }
                         }
-                        if (timerUpdateHeadTrack == 0)
+                        clock.add(ActorTimes::Fights);
+
+                        // Everybody at once every 0.3 seconds is a hitch in a crowd, so each has a timer of their own
+                        const bool headTrackTimerElapsed = iter->second->updateHeadTrackTimer(duration) == Misc::TimerStatus::Elapsed;
+                        if (ActorTimes::sCheaper ? headTrackTimerElapsed : timerUpdateHeadTrack == 0)
                         {
                             float sqrHeadTrackDistance = std::numeric_limits<float>::max();
                             MWWorld::Ptr headTrackTarget;
@@ -2275,6 +2285,7 @@ namespace MWMechanics
 
                             ctrl->setHeadTrackTarget(headTrackTarget);
                         }
+                        clock.add(ActorTimes::Looking);
 
                         if (iter->first.getClass().isNpc() && iter->first != player && (isLocalActor || aiActive))
                             updateCrimePursuit(iter->first, duration);
@@ -2299,6 +2310,7 @@ namespace MWMechanics
                     /*
                         End of tes3mp change (major)
                     */
+                    clock.add(ActorTimes::Ai);
 
                     if(iter->first.getClass().isNpc())
                     {
@@ -2312,11 +2324,13 @@ namespace MWMechanics
                             updateEquippedLight(iter->first, updateEquippedLightInterval, showTorches);
                     }
                 }
+                clock.add(ActorTimes::Effects);
             }
 
             static const bool avoidCollisions = Settings::Manager::getBool("NPCs avoid collisions", "Game");
             if (avoidCollisions)
                 predictAndAvoidCollisions(duration);
+            clock.add(ActorTimes::Avoiding);
 
             timerUpdateHeadTrack += duration;
             timerUpdateEquippedLight += duration;
@@ -2378,6 +2392,7 @@ namespace MWMechanics
                 playerCharacter->update(duration);
                 playerCharacter->setVisibility(1.f);
             }
+            clock.add(ActorTimes::Animation);
 
             for(PtrActorMap::iterator iter(mActors.begin()); iter != mActors.end(); ++iter)
             {

@@ -78,6 +78,7 @@
 #include "mwdialogue/scripttest.hpp"
 
 #include "mwmechanics/mechanicsmanagerimp.hpp"
+#include "mwmechanics/actortimes.hpp"
 
 #include "mwstate/statemanagerimp.hpp"
 
@@ -260,11 +261,14 @@ namespace
                 if (window < 5)
                     return;
                 const double fps = mFrames / window;
-                if (fps < 30 || now - mLastReport > std::chrono::minutes(1))
+                // Test build: 60 instead of 30, and the old and new NPC checks take turns
+                if (fps < 60 || now - mLastReport > std::chrono::minutes(1))
                 {
                     report(fps);
                     mLastReport = now;
                 }
+                MWMechanics::ActorTimes::reset();
+                MWMechanics::ActorTimes::sCheaper = !MWMechanics::ActorTimes::sCheaper;
                 mStart = now;
                 mFrames = 0;
                 mWorstFrame = 0;
@@ -288,6 +292,14 @@ namespace
                 for (std::size_t i = 0; i < sValues.size(); ++i)
                     if (mCounts[i] != 0)
                         out << ' ' << sValues[i].mLabel << ' ' << mSums[i] / mCounts[i] * sValues[i].mScale;
+                if (MWMechanics::ActorTimes::sFrames != 0)
+                {
+                    out << ". NPC checks " << (MWMechanics::ActorTimes::sCheaper ? "new" : "old") << std::setprecision(2);
+                    for (std::size_t i = 0; i < MWMechanics::ActorTimes::sLabels.size(); ++i)
+                        out << ' ' << MWMechanics::ActorTimes::sLabels[i] << ' '
+                            << MWMechanics::ActorTimes::sSums[i] / MWMechanics::ActorTimes::sFrames * 1000;
+                    out << std::setprecision(1);
+                }
                 out << ". View distance " << Settings::Manager::getFloat("viewing distance", "Camera")
                     << ", occlusion " << Settings::Manager::getBool("occlusion culling", "Camera");
                 if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_Running)

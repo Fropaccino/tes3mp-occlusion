@@ -48,6 +48,11 @@ namespace MWMechanics
             return mEngageCombat.update(duration);
         }
 
+        Misc::TimerStatus updateHeadTrackTimer(float duration)
+        {
+            return mHeadTrack.update(duration);
+        }
+
     private:
         std::unique_ptr<CharacterController> mCharacterController;
         int mGreetingTimer{0};
@@ -55,6 +60,7 @@ namespace MWMechanics
         GreetingState mGreetingState{Greet_None};
         bool mIsTurningToPlayer{false};
         Misc::DeviatingPeriodicTimer mEngageCombat{1.0f, 0.25f, Misc::Rng::deviate(0, 0.25f)};
+        Misc::DeviatingPeriodicTimer mHeadTrack{0.3f, 0.05f, Misc::Rng::deviate(0, 0.3f)};
     };
 
 }
