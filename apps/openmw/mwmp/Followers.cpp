@@ -26,6 +26,7 @@
 
 #include "CellController.hpp"
 #include "DedicatedPlayer.hpp"
+#include "LocalActor.hpp"
 #include "LocalPlayer.hpp"
 #include "Main.hpp"
 #include "PlayerList.hpp"
@@ -61,6 +62,14 @@ namespace
             sSteps.push_front(position);
         if (sSteps.size() > sMaxSteps)
             sSteps.pop_back();
+    }
+
+    // Without this the others only hear about a new place once the actor walks
+    void reportPlace(const MWWorld::Ptr& actor)
+    {
+        mwmp::CellController* cellController = mwmp::Main::get().getCellController();
+        if (cellController->isLocalActor(actor))
+            cellController->getLocalActor(actor)->hasSentData = false;
     }
 
     // After an arrival. It takes a few tries, because it can take a moment until this game runs the followers.
@@ -143,7 +152,53 @@ namespace
             if (!findRoom(player, taken, place))
                 return;
             taken.push_back(place);
-            world->moveObject(follower, place.x(), place.y(), place.z());
+            reportPlace(world->moveObject(follower, place.x(), place.y(), place.z()));
+        }
+    }
+
+    std::map<int, float> sTimeAway; // by actor id
+
+    bool isLost(const MWWorld::Ptr& follower, const MWWorld::Ptr& player, std::map<int, float>& stillAway)
+    {
+        const float distance2 = (follower.getRefData().getPosition().asVec3()
+            - player.getRefData().getPosition().asVec3()).length2();
+        MWMechanics::CreatureStats& stats = follower.getClass().getCreatureStats(follower);
+        if (distance2 < sLost * sLost || (distance2 < sTooFar * sTooFar && stats.getAiSequence().isInCombat()))
+            return false;
+        const auto known = sTimeAway.find(stats.getActorId());
+        const float time = (known == sTimeAway.end() ? 0.f : known->second) + sCheckInterval;
+        if (distance2 >= sTooFar * sTooFar || time >= sLostTime)
+            return true;
+        stillAway[stats.getActorId()] = time;
+        return false;
+    }
+
+    // Followers of someone else, run by this game. Only it can move them within a cell, the player's own game does the rest.
+    void bringLostFollowers(const MWWorld::Ptr& player, std::map<int, float>& stillAway)
+    {
+        if (player.isEmpty() || !player.isInCell() || !player.getRefData().getBaseNode()
+            || player.getClass().getCreatureStats(player).isDead())
+            return;
+
+        std::set<MWWorld::Ptr> followers;
+        MWWorld::ActionTeleport::getFollowers(player, followers);
+        MWBase::World* world = MWBase::Environment::get().getWorld();
+        for (const MWWorld::Ptr& follower : followers)
+        {
+            if (!follower.isInCell() || follower.getCell() != player.getCell() || !follower.getRefData().isEnabled()
+                || !mwmp::Main::get().getCellController()->isLocalActor(follower)
+                || !isLost(follower, player, stillAway))
+                continue;
+
+            const osg::Vec3f position = player.getRefData().getPosition().asVec3();
+            const MWPhysics::RayCastingResult floor = world->getRayCasting()->castRay(
+                position + osg::Vec3f(0.f, 0.f, sWaist), position - osg::Vec3f(0.f, 0.f, sWaist), player,
+                std::vector<MWWorld::Ptr>(),
+                MWPhysics::CollisionType_World | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_Door);
+            if (!floor.mHit)
+                return; // in the air
+            // makeRoom gives them a place of their own
+            reportPlace(world->moveObject(follower, position.x(), position.y(), floor.mHitPos.z() + 2.f));
         }
     }
 }
@@ -216,20 +271,25 @@ void mwmp::Followers::update(float dt)
     if (!player.isInCell())
         return;
 
-    // Followers of someone else who arrived here, if this game runs them
-    PlayerList::forEach([] (const RakNet::RakNetGUID&, DedicatedPlayer& other) { makeRoom(other.getPtr()); });
+    // Followers of someone else who arrived here or who got lost, if this game runs them
+    std::map<int, float> stillAway;
+    PlayerList::forEach([&] (const RakNet::RakNetGUID&, DedicatedPlayer& other)
+    {
+        bringLostFollowers(other.getPtr(), stillAway);
+        makeRoom(other.getPtr());
+    });
 
     rememberSteps(player);
     if (sSteps.empty() || player.getClass().getCreatureStats(player).isDead())
+    {
+        sTimeAway.swap(stillAway);
         return;
+    }
 
     std::set<MWWorld::Ptr> followers;
     MWWorld::ActionTeleport::getFollowers(player, followers);
 
-    const osg::Vec3f playerPosition = player.getRefData().getPosition().asVec3();
     CellController* cellController = Main::get().getCellController();
-    static std::map<int, float> timeAway; // by actor id
-    std::map<int, float> stillAway;
     size_t step = 0;
     for (const MWWorld::Ptr& follower : followers)
     {
@@ -238,16 +298,8 @@ void mwmp::Followers::update(float dt)
             || (follower.getCell() != player.getCell() && !(isOutdoors && follower.getCell()->isExterior())))
             continue;
 
-        const float distance2 = (follower.getRefData().getPosition().asVec3() - playerPosition).length2();
-        MWMechanics::CreatureStats& stats = follower.getClass().getCreatureStats(follower);
-        if (distance2 < sLost * sLost || (distance2 < sTooFar * sTooFar && stats.getAiSequence().isInCombat()))
+        if (!isLost(follower, player, stillAway))
             continue;
-        const float time = timeAway[stats.getActorId()] + sCheckInterval;
-        if (distance2 < sTooFar * sTooFar && time < sLostTime)
-        {
-            stillAway[stats.getActorId()] = time;
-            continue;
-        }
 
         // Not right at the player if there is a place a few steps back
         step = std::min(step + 1, sSteps.size() - 1);
@@ -267,7 +319,8 @@ void mwmp::Followers::update(float dt)
             continue;
 
         MWWorld::ActionTeleport(isOutdoors ? std::string() : cell->mName, position, false).bringFollower(follower);
+        reportPlace(follower);
         makeRoomSoon();
     }
-    timeAway.swap(stillAway);
+    sTimeAway.swap(stillAway);
 }
