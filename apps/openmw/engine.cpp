@@ -289,7 +289,8 @@ namespace
                     if (mCounts[i] != 0)
                         out << ' ' << sValues[i].mLabel << ' ' << mSums[i] / mCounts[i] * sValues[i].mScale;
                 out << ". View distance " << Settings::Manager::getFloat("viewing distance", "Camera")
-                    << ", occlusion " << Settings::Manager::getBool("occlusion culling", "Camera");
+                    << ", occlusion " << Settings::Manager::getBool("occlusion culling", "Camera")
+                    << ", far shadows every other frame " << Settings::Manager::getBool("far shadows every other frame", "Shadows");
                 if (MWBase::Environment::get().getStateManager()->getState() == MWBase::StateManager::State_Running)
                 {
                     const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
