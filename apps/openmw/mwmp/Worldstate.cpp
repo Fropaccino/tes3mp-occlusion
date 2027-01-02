@@ -10,6 +10,7 @@
 #include "../mwworld/worldimp.hpp"
 
 #include "Worldstate.hpp"
+#include "Followers.hpp"
 #include "Main.hpp"
 #include "GUIController.hpp"
 #include "Networking.hpp"
@@ -58,6 +59,14 @@ void Worldstate::addRecords()
         if (nameEnd != std::string::npos)
             Main::get().getGUIController()->showChatBubble(data.mName.substr(0, nameEnd), data.mName.substr(nameEnd + 1),
                 data.mData.mValue);
+        return;
+    }
+
+    // The server moves us, and our followers come along (see Followers.hpp)
+    if (recordsType == mwmp::RECORD_TYPE::MISCELLANEOUS && miscellaneousRecords.size() == 1
+        && miscellaneousRecords.front().data.mId == "mt_goto")
+    {
+        Followers::travel(miscellaneousRecords.front().data.mName);
         return;
     }
 

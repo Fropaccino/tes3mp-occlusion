@@ -44,6 +44,7 @@
 #include "PlayerList.hpp"
 #include "GUIController.hpp"
 #include "CellController.hpp"
+#include "Followers.hpp"
 #include "MechanicsHelper.hpp"
 #include "RecordHelper.hpp"
 #include "VoiceSurroundings.hpp"
@@ -233,6 +234,7 @@ void Main::updateWorld(float dt) const
     else
     {
         mLocalPlayer->update();
+        Followers::update(dt);
         mCellController->updateLocal(false);
     }
 }

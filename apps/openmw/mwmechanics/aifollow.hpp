@@ -90,6 +90,9 @@ namespace MWMechanics
                 Make it possible to allow following from any distance
             */
             void allowAnyDistance(bool state);
+
+            /// Has the actor started to follow the target, which it only does once it has seen it up close?
+            bool hasNoticedTarget() const { return mActive || mIgnoreDistance; }
             /*
                 End of tes3mp addition
             */

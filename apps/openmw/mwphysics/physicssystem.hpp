@@ -161,6 +161,10 @@ namespace MWPhysics
             std::vector<ContactPoint> getCollisionsPoints(const MWWorld::ConstPtr &ptr, int collisionGroup, int collisionMask) const;
             osg::Vec3f traceDown(const MWWorld::Ptr &ptr, const osg::Vec3f& position, float maxHeight);
 
+            /// Is this actor outside, with no floor right below the position, near a cell that isn't loaded?
+            /// Their floor can belong to that cell (a platform, bridge or tower), so they shouldn't fall yet.
+            bool waitsForFloor(const MWWorld::Ptr &ptr, const osg::Vec3f& position);
+
             std::pair<MWWorld::Ptr, osg::Vec3f> getHitContact(const MWWorld::ConstPtr& actor,
                                                                const osg::Vec3f &origin,
                                                                const osg::Quat &orientation,

@@ -33,6 +33,7 @@
 #include "GUI/GUIChat.hpp"
 #include "GUI/NameTags.hpp"
 #include "GUI/PartyBars.hpp"
+#include "GUI/FollowerBars.hpp"
 #include "GUI/PartyMarkers.hpp"
 #include "GUI/Popups.hpp"
 #include "GUI/EmoteWheel.hpp"
@@ -65,6 +66,7 @@ void mwmp::GUIController::cleanUp()
     mPlayerMarkers.clear();
     mNameTags.reset();
     mPartyBars.reset();
+    mFollowerBars.reset();
     mPartyMarkers.reset();
     mPopups.reset();
     mEmoteWheel.reset();
@@ -319,6 +321,10 @@ void mwmp::GUIController::updatePartyBars(float dt)
     if (!mPartyBars)
         mPartyBars.reset(new PartyBars);
     mPartyBars->update(dt);
+
+    if (!mFollowerBars)
+        mFollowerBars.reset(new FollowerBars);
+    mFollowerBars->update(dt, mPartyBars->getBottom());
 }
 
 void mwmp::GUIController::updatePartyMarkers(const osg::Camera& camera, float dt)
@@ -373,7 +379,7 @@ void mwmp::GUIController::updateQuestTracker(float dt)
     QuestMarks& marks = getQuestMarks();
     if (!mQuestTracker)
         mQuestTracker.reset(new QuestTracker(marks));
-    mQuestTracker->update(dt, mPartyBars ? mPartyBars->getBottom() : 0);
+    mQuestTracker->update(dt, mFollowerBars ? mFollowerBars->getBottom() : 0);
 }
 
 void mwmp::GUIController::toggleQuestMenu()

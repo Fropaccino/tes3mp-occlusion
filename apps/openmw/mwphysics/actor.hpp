@@ -126,6 +126,10 @@ namespace MWPhysics
             return mInternalCollisionMode.load(std::memory_order_acquire) && mOnGround.load(std::memory_order_acquire);
         }
 
+        /// Kept where it is because the cell that may hold its floor isn't loaded (see PhysicsSystem::waitsForFloor)
+        void setWaitingForFloor(bool waiting) { mWaitingForFloor = waiting; }
+        bool isWaitingForFloor() const { return mWaitingForFloor; }
+
         void setOnSlope(bool slope);
 
         bool getOnSlope() const
@@ -205,6 +209,7 @@ namespace MWPhysics
         bool mWorldPositionChanged;
         bool mSkipCollisions;
         bool mSkipSimulation;
+        bool mWaitingForFloor = false;
         mutable std::mutex mPositionMutex;
 
         unsigned int mStuckFrames;

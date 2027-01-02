@@ -157,3 +157,15 @@ reports the answers to the server and gets them back at the next login
 
 Intel Masked Occlusion Culling is Apache-2.0 (`extern/maskedoc/license.txt`),
 which is compatible with TES3MP's GPLv3.
+
+## Followers (build 31)
+
+Companions, escorts and summons come along on Recall and Intervention, and when the
+server moves the player with the item record `mt_goto` (`mwmp/Followers.cpp`, needs
+`followers.lua` on the server). They catch up when they're stuck or far behind, and get
+a place beside the player after arriving. Small bars for them are below the party bars
+(`GUI/FollowerBars.cpp`, off with `enabled = false` under `[Follower Bars]`). The idea is
+from the mod Attend Me by urm.
+
+Actors at the edge of the loaded cells stay where they are while the cell that may hold
+their floor isn't loaded (`PhysicsSystem::waitsForFloor`).

@@ -1,11 +1,13 @@
-**Game build 30: TES3MP 0.8.1 + occlusion culling**
+**Game build 31: TES3MP 0.8.1 + occlusion culling**
 
 ⚠️ **AI-generated:** this occlusion culling port to TES3MP 0.8.1 was done by AI (Claude, by Anthropic). It's experimental, so keep your backup and report anything odd here.
 
 This client build skips drawing buildings, objects and terrain that are hidden behind other things, which can raise your FPS in busy areas like Vivec and Balmora. Names above heads, titles, party bars and everything new below only work with this build. Only the client is changed, so it connects to Morrowind Together just like the normal one.
 
-**New in build 30:**
-- The Topics in your journal are still there after you log out, with everything people told you about them.
+**New in build 31:**
+- Your followers come along on Recall and Intervention, and catch up when they get stuck or fall far behind.
+- Health, magicka and stamina bars for everyone who follows you, top right. Inspired by the mod Attend Me by urm.
+- People no longer fall through platforms, bridges and towers while you walk up to them.
 
 **Download:** {{URL}}
 Get `TES3MP-0.8.1-occlusion-win64.zip` (Windows 64-bit).

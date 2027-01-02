@@ -11,6 +11,7 @@
 #include "../mwmp/Networking.hpp"
 #include "../mwmp/ActorList.hpp"
 #include "../mwmp/CellController.hpp"
+#include "../mwmp/Followers.hpp"
 #include "../mwmp/MechanicsHelper.hpp"
 /*
     End of tes3mp addition
@@ -20,11 +21,25 @@
 #include "../mwbase/world.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 
+#include "../mwmechanics/aifollow.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 
 #include "../mwworld/class.hpp"
 
 #include "player.hpp"
+
+namespace
+{
+    bool isFollowingFromAfar(const MWWorld::Ptr& follower, const MWWorld::Ptr& actor)
+    {
+        for (const auto& package : follower.getClass().getCreatureStats(follower).getAiSequence())
+        {
+            if (package->getTypeId() == MWMechanics::AiPackageTypeId::Follow && package->getTarget() == actor)
+                return static_cast<const MWMechanics::AiFollow*>(package.get())->hasNoticedTarget();
+        }
+        return false;
+    }
+}
 
 namespace MWWorld
 {
@@ -36,6 +51,9 @@ namespace MWWorld
 
     void ActionTeleport::executeImp (const Ptr& actor)
     {
+        if (mTeleportFollowers && actor == MWBase::Environment::get().getWorld()->getPlayerPtr())
+            mwmp::Followers::makeRoomSoon();
+
         if (mTeleportFollowers)
         {
             // Find any NPCs that are following the actor and teleport them with him
@@ -47,6 +65,12 @@ namespace MWWorld
         }
 
         teleport(actor);
+    }
+
+    void ActionTeleport::bringFollower(const Ptr& follower)
+    {
+        if (follower != MWBase::Environment::get().getWorld()->getPlayerPtr())
+            teleport(follower);
     }
 
     void ActionTeleport::teleport(const Ptr &actor)
@@ -83,7 +107,11 @@ namespace MWWorld
             mwmp::CellController *cellController = mwmp::Main::get().getCellController();
 
             if (actor.getClass().getCreatureStats(actor).getAiSequence().isInCombat(world->getPlayerPtr()))
+            {
                 actor.getClass().getCreatureStats(actor).getAiSequence().stopCombat();
+                // They stay here, so there is no new cell to tell the server about
+                return;
+            }
             else if (mCellName.empty())
             {
                 int cellX;
@@ -108,6 +136,10 @@ namespace MWWorld
             /*
                 Start of tes3mp change (minor)
             */
+
+            // The server ignores a move within a cell, and whoever runs the actor sends their position anyway
+            if (newCellStore->getCell()->getCellId() == originalCell.getCellId())
+                return;
 
             /*
                 Start of tes3mp addition
@@ -168,8 +200,18 @@ namespace MWWorld
             if (!script.empty() && follower.getRefData().getLocals().getIntVar(script, "stayoutside") == 1)
                 continue;
 
-            if ((follower.getRefData().getPosition().asVec3() - actor.getRefData().getPosition().asVec3()).length2() > 800 * 800)
+            /*
+                Start of tes3mp change (major)
+
+                Followers who fell behind come along from any distance, as long as they have noticed the
+                player they should follow
+            */
+            if ((follower.getRefData().getPosition().asVec3() - actor.getRefData().getPosition().asVec3()).length2() > 800 * 800
+                && !isFollowingFromAfar(follower, actor))
                 continue;
+            /*
+                End of tes3mp change (major)
+            */
 
             out.emplace(follower);
         }
