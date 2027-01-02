@@ -833,12 +833,14 @@ namespace MWPhysics
     {
         std::vector<ActorFrameData> actorsFrameData;
         actorsFrameData.reserve(mActors.size());
+        std::vector<MWWorld::Ptr> foundFloor;
         const MWBase::World *world = MWBase::Environment::get().getWorld();
         for (const auto& [ptr, physicActor] : mActors)
         {
             // Actors at the edge of the loaded cells stay put instead of falling through a floor that isn't there yet
             if (physicActor->isWaitingForFloor() || !physicActor->getOnGround())
             {
+                const bool wasWaiting = physicActor->isWaitingForFloor();
                 const bool waiting = waitsForFloor(physicActor->getPtr(), physicActor->getPosition());
                 physicActor->setWaitingForFloor(waiting);
                 if (waiting)
@@ -846,6 +848,13 @@ namespace MWPhysics
                     physicActor->setOnGround(true); // no falling animation
                     physicActor->setInertialForce(osg::Vec3f());
                     physicActor->setVelocity(osg::Vec3f());
+                    continue;
+                }
+                if (wasWaiting)
+                {
+                    // Put them on it below, the way it's done for actors whose cells are all there from the start
+                    physicActor->setVelocity(osg::Vec3f());
+                    foundFloor.push_back(physicActor->getPtr());
                     continue;
                 }
             }
@@ -876,6 +885,8 @@ namespace MWPhysics
 
             actorsFrameData.emplace_back(physicActor, standingOn, waterCollision, slowFall, waterlevel);
         }
+        for (const MWWorld::Ptr& ptr : foundFloor)
+            MWBase::Environment::get().getWorld()->adjustPosition(ptr, false);
         return actorsFrameData;
     }
 
