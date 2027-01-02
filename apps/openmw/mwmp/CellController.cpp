@@ -307,9 +307,12 @@ void CellController::setLocalActorRecord(std::string actorIndex, std::string cel
     localActorsToCells[actorIndex] = cellIndex;
 }
 
-void CellController::removeLocalActorRecord(std::string actorIndex)
+void CellController::removeLocalActorRecord(const std::string& actorIndex, const std::string& cellIndex)
 {
-    localActorsToCells.erase(actorIndex);
+    // Someone who came along to a new cell can already have a record there when their old cell is unloaded
+    auto record = localActorsToCells.find(actorIndex);
+    if (record != localActorsToCells.end() && record->second == cellIndex)
+        localActorsToCells.erase(record);
 }
 
 bool CellController::isLocalActor(MWWorld::Ptr ptr)
@@ -350,9 +353,11 @@ void CellController::setDedicatedActorRecord(std::string actorIndex, std::string
     dedicatedActorsToCells[actorIndex] = cellIndex;
 }
 
-void CellController::removeDedicatedActorRecord(std::string actorIndex)
+void CellController::removeDedicatedActorRecord(const std::string& actorIndex, const std::string& cellIndex)
 {
-    dedicatedActorsToCells.erase(actorIndex);
+    auto record = dedicatedActorsToCells.find(actorIndex);
+    if (record != dedicatedActorsToCells.end() && record->second == cellIndex)
+        dedicatedActorsToCells.erase(record);
 }
 
 bool CellController::isDedicatedActor(MWWorld::Ptr ptr)

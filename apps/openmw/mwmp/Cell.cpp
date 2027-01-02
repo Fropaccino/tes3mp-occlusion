@@ -71,7 +71,7 @@ void Cell::updateLocal(bool forceUpdate)
             {
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "- Deleting LocalActor %s which is no longer under our authority",
                     mapIndex.c_str(), getShortDescription().c_str());
-                cellController->removeLocalActorRecord(mapIndex);
+                cellController->removeLocalActorRecord(mapIndex, getShortDescription());
                 delete actor;
             }
 
@@ -86,7 +86,7 @@ void Cell::updateLocal(bool forceUpdate)
                     std::string mapIndex = it->first;
                     LOG_APPEND(TimedLog::LOG_VERBOSE, "- Deleting LocalActor %s whose reference has been deleted",
                         mapIndex.c_str(), getShortDescription().c_str());
-                    cellController->removeLocalActorRecord(mapIndex);
+                    cellController->removeLocalActorRecord(mapIndex, getShortDescription());
                     delete actor;
                     localActors.erase(it++);
                     continue;
@@ -469,7 +469,7 @@ void Cell::readCellChange(ActorList& actorList)
 
                 LOG_APPEND(TimedLog::LOG_VERBOSE, "- Deleting DedicatedActor %s which is no longer needed",
                     mapIndex.c_str(), getShortDescription().c_str());
-                cellController->removeDedicatedActorRecord(mapIndex);
+                cellController->removeDedicatedActorRecord(mapIndex, getShortDescription());
                 delete dedicatedActor;
             }
 
@@ -559,7 +559,7 @@ void Cell::uninitializeLocalActors()
 {
     for (const auto &actor : localActors)
     {
-        Main::get().getCellController()->removeLocalActorRecord(actor.first);
+        Main::get().getCellController()->removeLocalActorRecord(actor.first, getShortDescription());
         delete actor.second;
     }
 
@@ -571,7 +571,7 @@ void Cell::uninitializeDedicatedActors(ActorList& actorList)
     for (const auto &baseActor : actorList.baseActors)
     {
         std::string mapIndex = Main::get().getCellController()->generateMapIndex(baseActor);
-        Main::get().getCellController()->removeDedicatedActorRecord(mapIndex);
+        Main::get().getCellController()->removeDedicatedActorRecord(mapIndex, getShortDescription());
         delete dedicatedActors.at(mapIndex);
         dedicatedActors.erase(mapIndex);
     }
@@ -581,7 +581,7 @@ void Cell::uninitializeDedicatedActors()
 {
     for (const auto &actor : dedicatedActors)
     {
-        Main::get().getCellController()->removeDedicatedActorRecord(actor.first);
+        Main::get().getCellController()->removeDedicatedActorRecord(actor.first, getShortDescription());
         delete actor.second;
     }
 
@@ -594,7 +594,7 @@ void Cell::forgetActor(const std::string& actorIndex)
 
     if (localActor != localActors.end())
     {
-        Main::get().getCellController()->removeLocalActorRecord(actorIndex);
+        Main::get().getCellController()->removeLocalActorRecord(actorIndex, getShortDescription());
         delete localActor->second;
         localActors.erase(localActor);
     }
@@ -603,7 +603,7 @@ void Cell::forgetActor(const std::string& actorIndex)
 
     if (dedicatedActor != dedicatedActors.end())
     {
-        Main::get().getCellController()->removeDedicatedActorRecord(actorIndex);
+        Main::get().getCellController()->removeDedicatedActorRecord(actorIndex, getShortDescription());
         delete dedicatedActor->second;
         dedicatedActors.erase(dedicatedActor);
     }
