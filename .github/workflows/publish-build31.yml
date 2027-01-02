@@ -1,6 +1,6 @@
 name: Publish tested build 31
 
-# One time: releases the zip of the tested "Test build" run as a draft of build-31, without building again
+# One time: publishes the checked draft release build-31
 on:
   push:
     branches: ['publish-build31']
@@ -20,22 +20,4 @@ jobs:
       TARGET: "322977512df2f03a95dee3cf9be63331b1949589"
       EXE_SHA256: "a62f443624b69632d279a56391238fa176177b3f81a671ef75beb3691d80bf02"
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 322977512df2f03a95dee3cf9be63331b1949589
-      - run: |
-          gh run download "$RUN_ID" -n TES3MP-0.8.1-occlusion-test-win64 -D package
-          mv package/TES3MP-0.8.1-occlusion-test package/TES3MP-0.8.1-occlusion
-          cp OCCLUSION-CULLING.md package/TES3MP-0.8.1-occlusion/
-          echo "$EXE_SHA256  package/TES3MP-0.8.1-occlusion/tes3mp.exe" | sha256sum -c -
-          cd package && zip -qr ../TES3MP-0.8.1-occlusion-win64.zip TES3MP-0.8.1-occlusion && cd ..
-          cat > notes.md <<'N'
-          Windows x64 client. Unzip over a COPY of your TES3MP folder, then see OCCLUSION-CULLING.md.
-
-          Changes since build 30:
-          - Followers come along on Recall, Intervention and moves by the server, catch up when they get stuck, and have small health, magicka and stamina bars (needs followers.lua on the server). Inspired by the mod Attend Me by urm.
-          - People no longer fall through platforms, bridges and towers at the edge of the loaded area.
-
-          tes3mp.exe, defaults.bin and the resources folder belong together: replace all of them.
-          N
-          gh release create build-31 --draft TES3MP-0.8.1-occlusion-win64.zip --target "$TARGET" --title "TES3MP 0.8.1 + occlusion culling (build 31)" --notes-file notes.md
+      - run: gh release edit build-31 --draft=false --latest
