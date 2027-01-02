@@ -397,6 +397,10 @@ namespace MWWorld
             MWWorld::CellStore *otherCell = reference.second;
 
             otherCell->mMovedToAnotherCell.erase(reference.first);
+
+            // Otherwise the other cell keeps saying that this reference is away, and it can't be found
+            // anywhere until the game is restarted
+            otherCell->updateMergedRefs();
         }
 
         for (auto &reference : mMovedToAnotherCell)
